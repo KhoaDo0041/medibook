@@ -74,7 +74,7 @@ public class DanhMucController(CoSoDuLieu db) : CoSoController(db)
     /// <summary>Danh mục thuốc mẫu (Thuốc A – E) dùng khi kê đơn.</summary>
     [HttpGet("danh-muc-thuoc")]
     public Task<IActionResult> DanhMucThuoc() => JsonTuSql(
-        "select coalesce(json_agg(json_build_object('id', id, 'ten', ten, 'don_vi', don_vi) order by id), '[]') from danh_muc_thuoc");
+        "select coalesce(json_agg(json_build_object('id', id, 'ten', ten, 'don_vi', don_vi, 'don_gia', don_gia) order by id), '[]') from danh_muc_thuoc");
 }
 
 /// <summary>Tài khoản đang đăng nhập (đăng nhập / đăng ký / OTP vẫn do Supabase Auth đảm nhiệm).</summary>

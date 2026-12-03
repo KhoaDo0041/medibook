@@ -8,6 +8,8 @@ import '../../core/don_thuoc.dart';
 import '../thuoc/lich_uong.dart';
 import '../thuoc/man_hinh_lap_lich_uong.dart';
 import '../thuoc/man_hinh_lich_uong_hom_nay.dart';
+import '../can_lam_sang/man_hinh_lich_su_xet_nghiem.dart';
+import '../vien_phi/hoa_don.dart';
 import 'mo_hinh.dart';
 import 'the_trang_thai.dart';
 
@@ -195,6 +197,9 @@ class ManHinhKetQuaKham extends StatelessWidget {
           ),
           const SizedBox(height: 20),
 
+          // Kết quả cận lâm sàng (nếu bác sĩ có chỉ định)
+          TheKetQuaClsCuaLuot(luotKhamId: luot.id),
+
           // Đơn thuốc + tái khám
           if (luot.trangThai == TrangThaiLuot.daKham) ...[
             _TieuDe(icon: Icons.medication_outlined, text: 'Đơn thuốc'),
@@ -202,6 +207,11 @@ class ManHinhKetQuaKham extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: _PhanDonThuoc(luot: luot),
             ),
+            const SizedBox(height: 20),
+
+            // Viện phí: tiền khám + thuốc, trừ BHYT; thanh toán rồi chỉ đường tới nhà thuốc
+            _TieuDe(icon: Icons.receipt_long_outlined, text: 'Viện phí'),
+            TheVienPhi(luotKhamId: luot.id, tang: luot.ca.tang),
             const SizedBox(height: 16),
           ],
           Container(

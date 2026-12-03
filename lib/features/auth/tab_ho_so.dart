@@ -11,6 +11,8 @@ import 'man_hinh_doi_mat_khau.dart';
 import '../thuoc/man_hinh_lich_uong_hom_nay.dart';
 import '../thuoc/man_hinh_thoi_quen.dart';
 import '../thuoc/thoi_quen.dart';
+import '../giay_to/man_hinh_giay_to.dart';
+import '../can_lam_sang/man_hinh_lich_su_xet_nghiem.dart';
 
 /// Tab "Hồ sơ" dùng chung cho bệnh nhân và bác sĩ: thông tin tài khoản + đăng xuất.
 class TabHoSo extends StatelessWidget {
@@ -185,6 +187,24 @@ class TabHoSo extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined, color: AppTheme.mauChinh),
+                  title: const Text('CCCD và thẻ BHYT'),
+                  subtitle: const Text('Quét QR căn cước, mức hưởng BHYT để trừ viện phí'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ManHinhGiayTo()),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.biotech_outlined, color: AppTheme.mauChinh),
+                  title: const Text('Kết quả xét nghiệm'),
+                  subtitle: const Text('Lịch sử xét nghiệm, chụp chiếu của bạn'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ManHinhLichSuXetNghiem()),
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.schedule, color: AppTheme.mauChinh),
                   title: const Text('Giờ sinh hoạt'),

@@ -6,6 +6,7 @@ import '../../core/widgets/khung_ke_don.dart';
 import '../can_lam_sang/chon_chi_dinh.dart';
 import '../can_lam_sang/dich_vu_cls.dart';
 import '../can_lam_sang/mo_hinh_cls.dart';
+import '../can_lam_sang/man_hinh_lich_su_xet_nghiem.dart';
 import '../../core/widgets/the_phieu_tien_kham.dart';
 import '../../core/widgets/the_trang.dart';
 import '../../core/dinh_dang.dart';
@@ -322,6 +323,24 @@ class _ManHinhKhamBenhState extends State<ManHinhKhamBenh> {
               },
             ),
             const SizedBox(height: 16),
+
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ManHinhLichSuXetNghiem(
+                      benhNhanId: l.benhNhanId,
+                      tenBenhNhan: l.tenBenhNhan,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.biotech_outlined, size: 18),
+                label: const Text('Lịch sử xét nghiệm của bệnh nhân'),
+              ),
+            ),
+            const SizedBox(height: 8),
 
             // Cận lâm sàng: chỉ định + kết quả
             FutureBuilder<LoTrinhCls?>(

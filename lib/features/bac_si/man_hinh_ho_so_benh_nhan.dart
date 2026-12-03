@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_theme.dart';
 import '../../core/dinh_dang.dart';
 import 'mo_hinh.dart';
+import '../can_lam_sang/man_hinh_lich_su_xet_nghiem.dart';
 import 'widgets/anh_benh_nhan.dart';
 
 /// Hồ sơ một bệnh nhân: các lần khám với bác sĩ này theo dòng thời gian (chỉ xem).
@@ -102,6 +103,17 @@ class ManHinhHoSoBenhNhan extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ManHinhLichSuXetNghiem(benhNhanId: b.id, tenBenhNhan: b.hoTen),
+              ),
+            ),
+            icon: const Icon(Icons.biotech_outlined),
+            label: const Text('Lịch sử xét nghiệm, chụp chiếu'),
           ),
           const SizedBox(height: 24),
 

@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/app_theme.dart';
-import '../../core/dinh_dang.dart';
-import '../../core/widgets/the_trang.dart';
+import '../vien_phi/hoa_don.dart';
 import 'dich_vu_cls.dart';
 import 'man_hinh_so_do.dart';
 import 'mo_hinh_cls.dart';
@@ -60,13 +59,18 @@ class _ManHinhLoTrinhState extends State<ManHinhLoTrinh> {
 
   // ---------- các thao tác ----------
 
+  /// Hoá đơn cận lâm sàng đã trừ BHYT (nếu có thẻ còn hạn), xác nhận rồi thanh toán.
   Future<void> _thanhToan(LoTrinhCls lt) async {
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => _HoaDon(lt: lt),
-    );
-    if (ok != true || !mounted) return;
+    final HoaDon hd;
+    try {
+      hd = await DichVuHoaDon.xem(lt.luotKhamId, 'cls');
+    } on LoiHoaDon catch (e) {
+      _bao(e.thongBao);
+      return;
+    }
+    if (!mounted) return;
+    final ok = await xacNhanThanhToan(context, hd, tieuDe: 'Thanh toán cận lâm sàng');
+    if (!ok || !mounted) return;
     await _lam(() async {
       final tien = await DichVuCls.thanhToan(lt.luotKhamId);
       _bao('Đã thanh toán ${tienVnd(tien)}. Bắt đầu đi theo lộ trình nhé!');
@@ -166,8 +170,8 @@ class _ManHinhLoTrinhState extends State<ManHinhLoTrinh> {
         trangThai: lt.daThanhToan ? _TT.xong : _TT.hienTai,
         tieuDe: 'Thanh toán cận lâm sàng',
         moTa: lt.daThanhToan
-            ? 'Đã thanh toán ${tienVnd(lt.tongTien)} trong ứng dụng'
-            : '${lt.chiDinh.length} dịch vụ · ${tienVnd(lt.tongTien)}',
+            ? 'Đã thanh toán trong ứng dụng (đã trừ BHYT nếu có thẻ)'
+            : '${lt.chiDinh.length} dịch vụ · ${tienVnd(lt.tongTien)} trước BHYT',
         hanhDong: !lt.daThanhToan && dangLam
             ? FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: AppTheme.mauNhan),
@@ -468,89 +472,6 @@ class _HuongDanChuanBi extends StatelessWidget {
           const SizedBox(height: 4),
           Text('Chuẩn bị: ${dichVu.chuanBi}', style: chu.bodySmall),
         ],
-      ),
-    );
-  }
-}
-
-/// Hoá đơn cận lâm sàng trước khi thanh toán (mô phỏng, chưa nối cổng thanh toán).
-class _HoaDon extends StatelessWidget {
-  final LoTrinhCls lt;
-
-  const _HoaDon({required this.lt});
-
-  @override
-  Widget build(BuildContext context) {
-    final chu = Theme.of(context).textTheme;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Thanh toán cận lâm sàng',
-              style: chu.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Lượt khám số ${haiSo(lt.soThuTu)} · ${lt.tenBacSi}',
-              style: chu.bodySmall?.copyWith(color: AppTheme.mauChuNhat),
-            ),
-            const SizedBox(height: 14),
-            TheTrang(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                children: [
-                  for (final c in lt.chiDinh)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(
-                        children: [
-                          Expanded(child: Text(c.dichVu.ten)),
-                          Text(
-                            tienVnd(c.dichVu.gia),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const Divider(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Tổng cộng',
-                          style: chu.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      Text(
-                        tienVnd(lt.tongTien),
-                        style: chu.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.mauNhan,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Thanh toán mô phỏng cho đồ án, chưa kết nối cổng thanh toán thật.',
-              style: chu.bodySmall?.copyWith(color: AppTheme.mauChuNhat),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppTheme.mauNhan),
-              onPressed: () => Navigator.pop(context, true),
-              icon: const Icon(Icons.lock_outline_rounded),
-              label: Text('Xác nhận thanh toán ${tienVnd(lt.tongTien)}'),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -48,6 +48,11 @@ Flutter app ──HTTPS + Bearer token──▶ MediBook.Api (Render) ──SQL�
 | | `POST /api/luot-kham/{id}/thanh-toan-cls` | Thanh toán cận lâm sàng (mô phỏng) |
 | | `POST /api/chi-dinh/{id}/hoan-thanh` | Đã đến khu và làm xong một chỉ định (gắn kết quả mẫu) |
 | | `POST /api/luot-kham/{id}/quay-lai` | Làm xong, quay lại phòng khám (được ưu tiên gọi) |
+| Giấy tờ, viện phí | `GET /api/tai-khoan/giay-to` | CCCD và thẻ BHYT của tôi |
+| | `POST /api/tai-khoan/giay-to` | Cập nhật CCCD (từ QR) và thẻ BHYT |
+| | `GET /api/luot-kham/{id}/hoa-don?loai=cls\|vien_phi` | Hoá đơn đã trừ BHYT |
+| | `POST /api/luot-kham/{id}/thanh-toan-vien-phi` | Thanh toán tiền khám + thuốc (mô phỏng) |
+| | `GET /api/lich-su-cls?benhNhanId=` | Lịch sử xét nghiệm (bệnh nhân: của mình; bác sĩ: bệnh nhân đã khám với mình) |
 
 Lỗi nghiệp vụ trả về HTTP 400 dạng `{ "message": "Bạn đã đặt ca này rồi" }`.
 

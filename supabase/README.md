@@ -21,11 +21,13 @@ nhiều lần mà không bị trùng dữ liệu. File sau có thể sửa lại
 | 13 | `12_phieu_tien_kham.sql` | Phiếu tiền khám (AI tổng hợp) dạng jsonb trong `luot_kham`, hàm `dat_luot_kham` nhận thêm `p_phieu` |
 | 14 | `13_don_thuoc_tai_kham.sql` | Danh mục thuốc mẫu (Thuốc A–E), bảng `don_thuoc_chi_tiet`, cột `ngay_tai_kham`; `hoan_tat_kham` nhận thêm đơn thuốc và ngày tái khám |
 | 15 | `14_can_lam_sang.sql` | Cận lâm sàng: danh mục dịch vụ (X-quang, xét nghiệm…), chỉ định của lượt khám, trạng thái `lam_cls` / `cho_doc_kq`, thanh toán mô phỏng; sơ đồ bệnh viện (`khu_vuc`, `loi_di`) để app chỉ đường trong viện bằng Dijkstra; gọi số ưu tiên người đã có kết quả |
+| 16 | `15_ca_kham_thang_12.sql` | Thêm ca khám đến hết tháng 12 |
+| 17 | `16_bhyt_vien_phi.sql` | CCCD + thẻ BHYT trong `ho_so` (mã thẻ 15 ký tự tự suy mức hưởng); đơn giá thuốc; bảng `hoa_don`; thanh toán cận lâm sàng và viện phí (tiền khám + thuốc) đã trừ BHYT; lịch sử xét nghiệm cho bệnh nhân và bác sĩ |
 
-## Bảng nghiệp vụ (13 bảng)
+## Bảng nghiệp vụ (14 bảng)
 
 `ho_so` · `benh_vien` · `chuyen_khoa` · `khoa_benh_vien` · `bac_si` · `ca_kham` · `luot_kham`
-· `danh_muc_thuoc` · `don_thuoc_chi_tiet` · `dich_vu_cls` · `chi_dinh_cls` · `khu_vuc` · `loi_di`
+· `danh_muc_thuoc` · `don_thuoc_chi_tiet` · `dich_vu_cls` · `chi_dinh_cls` · `khu_vuc` · `loi_di` · `hoa_don`
 — tài khoản đăng nhập do Supabase Auth quản lý (`auth.users`).
 
 ## Trợ lý AI
