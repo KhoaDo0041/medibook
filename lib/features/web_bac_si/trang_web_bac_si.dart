@@ -13,6 +13,10 @@ import '../auth/dich_vu_tai_khoan.dart';
 import '../auth/dieu_huong.dart';
 import '../bac_si/dich_vu_bac_si.dart';
 import '../bac_si/mo_hinh.dart';
+import '../can_lam_sang/chon_chi_dinh.dart';
+import '../can_lam_sang/dich_vu_cls.dart';
+import '../can_lam_sang/man_hinh_lich_su_xet_nghiem.dart';
+import '../can_lam_sang/mo_hinh_cls.dart';
 
 /// Trang web dành cho bác sĩ (Flutter Web, màn hình máy tính).
 /// - Bên trái (phần lớn trang): MÀN HÌNH GỌI SỐ — số đang mời thật to, số tiếp theo,
@@ -47,6 +51,7 @@ class _TrangWebBacSiState extends State<TrangWebBacSi> {
   DateTime? _ngayTaiKham;
   List<LanKhamTruoc> _lichSu = [];
   bool _dangTaiLichSu = false;
+  Future<LoTrinhCls>? _cls; // chỉ định cận lâm sàng của bệnh nhân đang khám
 
   @override
   void initState() {
@@ -123,6 +128,7 @@ class _TrangWebBacSiState extends State<TrangWebBacSi> {
       _ngayTaiKham = null;
       _lichSu = [];
       _dangTaiLichSu = dk != null;
+      _cls = dk != null && dk.coChiDinhCls ? DichVuCls.loTrinh(dk.id) : null;
     });
     if (dk == null) return;
     try {
@@ -198,6 +204,34 @@ class _TrangWebBacSiState extends State<TrangWebBacSi> {
       thanhCong: 'Đã lưu kết quả khám số ${haiSo(l.soThuTu)}',
     );
   }
+
+  /// Chọn dịch vụ cận lâm sàng rồi gửi. Bệnh nhân rời phòng đi làm, bác sĩ gọi người tiếp theo.
+  Future<void> _guiChiDinh(LuotKhamTrongCa l) async {
+    final ids = await chonChiDinhCls(context);
+    if (ids == null || ids.isEmpty || !mounted || _dangXuLy) return;
+    setState(() => _dangXuLy = true);
+    try {
+      await DichVuCls.guiChiDinh(l.id, ids);
+      await _tai();
+      _bao(
+        'Đã gửi ${ids.length} chỉ định cho số ${haiSo(l.soThuTu)}. '
+        'Bạn có thể gọi người tiếp theo.',
+      );
+    } on LoiCls catch (e) {
+      _bao(e.thongBao, loi: true);
+    } finally {
+      if (mounted) setState(() => _dangXuLy = false);
+    }
+  }
+
+  void _xemLichSuXetNghiem(LuotKhamTrongCa l) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ManHinhLichSuXetNghiem(
+        benhNhanId: l.benhNhanId,
+        tenBenhNhan: l.tenBenhNhan,
+      ),
+    ),
+  );
 
   Future<void> _dangXuat() async {
     final dongY = await showDialog<bool>(
@@ -652,6 +686,16 @@ class _TrangWebBacSiState extends State<TrangWebBacSi> {
                   ],
                 ),
               ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _xemLichSuXetNghiem(dk),
+              icon: const Icon(Icons.biotech_outlined, size: 18),
+              label: const Text('Lịch sử xét nghiệm'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _khoiCls(dk),
           const SizedBox(height: 16),
           TextField(
             controller: _oChanDoan,
@@ -688,6 +732,112 @@ class _TrangWebBacSiState extends State<TrangWebBacSi> {
           ),
         ],
       ),
+    );
+  }
+
+  // ---------------- cận lâm sàng ----------------
+
+  /// Chưa có chỉ định: nút chỉ định. Đã có (bệnh nhân quay lại): kết quả từng dịch vụ.
+  Widget _khoiCls(LuotKhamTrongCa dk) {
+    final chu = Theme.of(context).textTheme;
+    final cls = _cls;
+    if (cls == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.mauNhanNhat,
+          borderRadius: BorderRadius.circular(AppTheme.boGoc),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.biotech_outlined, color: AppTheme.mauNhan),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Cần chụp chiếu, xét nghiệm trước khi kết luận? Bệnh nhân đi theo lộ trình '
+                'trong app rồi quay lại, được ưu tiên gọi vào.',
+                style: chu.bodySmall,
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.mauNhan),
+              onPressed: _dangXuLy ? null : () => _guiChiDinh(dk),
+              icon: const Icon(Icons.add_task_rounded, size: 18),
+              label: const Text('Chỉ định CLS'),
+            ),
+          ],
+        ),
+      );
+    }
+    return FutureBuilder<LoTrinhCls>(
+      future: cls,
+      builder: (_, snap) {
+        if (snap.hasError) {
+          return Text(
+            'Không tải được kết quả cận lâm sàng: ${snap.error}',
+            style: const TextStyle(color: AppTheme.mauChuNhat),
+          );
+        }
+        final lt = snap.data;
+        if (lt == null) return const LinearProgressIndicator();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: _Muc('Kết quả cận lâm sàng')),
+                Text(
+                  '${lt.soXong}/${lt.chiDinh.length} xong',
+                  style: TextStyle(
+                    color: lt.xongHet ? const Color(0xFF15803D) : AppTheme.mauNhan,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            for (final c in lt.chiDinh)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.mauNen,
+                  borderRadius: BorderRadius.circular(AppTheme.boGoc),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${c.dichVu.ten} · ${c.dichVu.tenKhu}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Icon(
+                          c.xong ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                          size: 18,
+                          color: c.xong ? const Color(0xFF16A34A) : AppTheme.mauChuNhat,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      c.xong ? (c.ketQua ?? '') : 'Chưa có kết quả',
+                      style: TextStyle(
+                        color: c.xong ? AppTheme.mauChuDam : AppTheme.mauChuNhat,
+                        fontStyle: c.xong ? FontStyle.normal : FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
