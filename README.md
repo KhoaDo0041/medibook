@@ -10,7 +10,7 @@ Bệnh nhân đặt lịch khám qua app và theo dõi số thứ tự theo th�
 |---|---|
 | Web API (Swagger) | https://medibook-tsv.onrender.com/swagger |
 | Web bác sĩ | https://medibook-web.web.app |
-| App bệnh nhân (Android) | File APK ở mục **Releases** của repo |
+| App Android (bệnh nhân + bác sĩ) | [Tải app-release.apk](https://github.com/KhoaDo0041/medibook/releases/download/v1.0/app-release.apk) · [Releases](https://github.com/KhoaDo0041/medibook/releases) |
 
 > Render bản miễn phí sẽ "ngủ" khi không có truy cập. Lần gọi đầu tiên có thể mất khoảng 30–60 giây.
 > Riêng AI chạy trên laptop trong mạng nội bộ nên không có bản online. Khi không kết nối được máy AI, app tự chuyển sang gợi ý theo từ khoá và xếp lịch thuốc theo luật.
@@ -95,7 +95,7 @@ web/, firebase.json  Cấu hình Flutter Web + Firebase Hosting
    ```
 4. **Build và deploy:**
    ```bash
-   flutter build apk --release                                        # APK cho bệnh nhân
+   flutter build apk --release                                        # APK (bệnh nhân + bác sĩ)
    flutter build web --release && firebase deploy --only hosting      # web bác sĩ
    ```
 5. **AI (tuỳ chọn):** `ollama pull qwen3-vl:4b-instruct`. Sau đó vào app: Trợ lý AI → Lịch sử → Máy chủ AI cục bộ, nhập IP laptop. Chi tiết ở [docs/ollama.md](docs/ollama.md).
