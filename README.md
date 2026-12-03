@@ -1,163 +1,121 @@
-# MediBook
+# MediBook — Đặt lịch khám bệnh trực tuyến tích hợp AI
 
-**Ứng dụng đặt lịch khám bệnh, gọi số theo thời gian thực, tích hợp AI chạy cục bộ** — đồ án chuyên ngành.
+Đồ án chuyên ngành · Đỗ Đăng Khoa (23DTHC3) · GVHD: Trịnh Đồng Thạch Trúc
 
-AI hỗ trợ trọn quy trình **trước – trong – sau khám**, chạy hoàn toàn trên máy của bạn (Qwen3-VL qua Ollama),
-không gọi dịch vụ AI nào trên Internet.
+Bệnh nhân đặt lịch khám qua app và theo dõi số thứ tự theo thời gian thực. Khi được chỉ định cận lâm sàng, app chỉ đường đi trong bệnh viện. Sau khám, bệnh nhân xem đơn thuốc, hoá đơn (đã trừ BHYT) và nhận nhắc uống thuốc. Bác sĩ dùng app hoặc web để gọi số, khám, chỉ định và kê đơn. **AI (Qwen3-VL chạy cục bộ bằng Ollama)** hỗ trợ ở cả 3 giai đoạn **trước – trong – sau khám**.
 
-## Chức năng chính
+## Link online
 
-**Bệnh nhân (app Android)**
-- Đăng ký bằng email (mã OTP), đăng nhập, quên / đổi mật khẩu
-- **Trước khám – Trợ lý AI:** kể triệu chứng hoặc chụp ảnh vùng da → AI hỏi thêm cho đủ thông tin → gợi ý chuyên khoa
-  có trong hệ thống, cảnh báo cấp cứu (gọi 115). AI tổng hợp **phiếu tiền khám** gửi kèm lịch hẹn (bệnh nhân bật/tắt chia sẻ).
-  Lịch sử trò chuyện lưu trên điện thoại.
-- Danh sách bệnh viện sắp theo khoảng cách, chỉ đường bằng Google Maps
-- Đặt lịch: bệnh viện → khoa → bác sĩ → ca khám, nhận số thứ tự, phòng, tầng
-- **Hàng chờ trực tiếp:** số đang khám, số người trước bạn; tới lượt thì rung + đọc to "Tới lượt bạn rồi…"
-- Lịch hẹn: huỷ lịch, xem kết quả khám, đơn thuốc, ngày tái khám, đặt lại bác sĩ cũ
-- **Sau khám – Lịch uống thuốc:** khai giờ sinh hoạt (hoặc nói một câu để AI điền) → AI xếp giờ uống theo đơn,
-  code kiểm tra lại theo luật (trước/sau ăn, không rơi vào giờ ngủ…) → xác nhận → **thông báo nhắc uống thuốc**
-  và **nhắc tái khám**
+| Thành phần | Link |
+|---|---|
+| Web API (Swagger) | https://medibook-tsv.onrender.com/swagger |
+| Web bác sĩ | https://medibook-web.web.app |
+| App bệnh nhân (Android) | File APK ở mục **Releases** của repo |
 
-**Bác sĩ**
-- **Web bác sĩ** (Flutter Web, https://medibook-web.web.app): màn hình gọi số lớn, phiếu tiền khám, lịch sử khám,
-  **kê đơn thuốc mẫu** (Thuốc A–E), **đặt ngày tái khám**, thống kê trong ngày, tự cập nhật (Supabase Realtime)
-- App bác sĩ: ca khám theo ngày, gọi số / tạm hoãn / hoàn tất, hồ sơ bệnh nhân
-- Tự chốt "vắng mặt" khi hết ca; kết quả bị khoá sau khi hoàn tất
+> Render bản miễn phí sẽ "ngủ" khi không có truy cập. Lần gọi đầu tiên có thể mất khoảng 30–60 giây.
+> Riêng AI chạy trên laptop trong mạng nội bộ nên không có bản online. Khi không kết nối được máy AI, app tự chuyển sang gợi ý theo từ khoá và xếp lịch thuốc theo luật.
 
 ## Công nghệ
 
 | Phần | Công nghệ |
 |---|---|
-| Ứng dụng | Flutter / Dart (Android + Web cho bác sĩ) |
-| Backend | Supabase: PostgreSQL + RLS, Auth, Realtime, hàm SQL `security definer` |
-| AI | **Qwen3-VL 4B instruct chạy cục bộ bằng Ollama** (chữ + ảnh), ép trả JSON đúng khuôn |
-| Thông báo | flutter_local_notifications (nhắc uống thuốc, tái khám), flutter_tts (đọc to khi tới lượt) |
-| Vị trí | geolocator, công thức Haversine, Google Maps |
-| Web hosting | Firebase Hosting |
+| Frontend | Flutter / Dart: app Android cho bệnh nhân và bác sĩ, Flutter Web cho bác sĩ (Firebase Hosting) |
+| Backend | ASP.NET Core Web API (.NET 10), Docker, deploy trên Render |
+| Cơ sở dữ liệu | PostgreSQL trên Supabase: Row Level Security, Auth (đăng nhập / OTP), Realtime (hàng chờ) |
+| AI | Qwen3-VL 4B instruct chạy bằng Ollama, hiểu được cả chữ lẫn ảnh, trả về JSON theo khuôn |
+| Khác | mobile_scanner (quét QR CCCD), flutter_local_notifications, flutter_tts, geolocator |
+
+```
+App Flutter ──HTTPS + token──▶ Web API (Render) ──SQL──▶ PostgreSQL (Supabase)
+     │                                                        ▲
+     ├── đăng nhập / OTP ─────────── Supabase Auth ───────────┘
+     └── hỏi AI ──── mạng nội bộ ──▶ Ollama (laptop)
+```
+
+## Chức năng chính
+
+**Bệnh nhân (app Android)**
+
+- Đăng ký bằng email (mã OTP), đăng nhập, quên và đổi mật khẩu.
+- **Trước khám:** trợ lý AI hỏi triệu chứng (bằng chữ hoặc ảnh), gợi ý chuyên khoa và cảnh báo cấp cứu. AI lập **phiếu tiền khám** gửi kèm lịch hẹn.
+- Đặt lịch theo thứ tự bệnh viện → khoa → bác sĩ → ca khám, rồi nhận số thứ tự, phòng và tầng.
+- **Hàng chờ trực tiếp:** khi tới lượt, điện thoại rung và đọc to số.
+- **Cận lâm sàng:**
+  - Bệnh nhân xem các chỉ định và thanh toán (mô phỏng, đã trừ BHYT).
+  - **Sơ đồ bệnh viện:** app vẽ đường đi ngắn nhất (thuật toán Dijkstra) tới từng khu và đưa ra hướng dẫn từng bước.
+  - Làm xong thì quay lại phòng khám và được gọi ưu tiên.
+- **CCCD / BHYT:**
+  - Quét mã QR trên CCCD để tự điền họ tên, ngày sinh và địa chỉ.
+  - Nhập mã thẻ BHYT, app tự suy ra mức hưởng (80 / 95 / 100%).
+- **Sau khám:**
+  - Xem kết quả, đơn thuốc và lịch sử xét nghiệm.
+  - Xem hoá đơn viện phí, rồi được chỉ đường tới nhà thuốc.
+  - AI xếp lịch uống thuốc theo giờ sinh hoạt của bệnh nhân, sau đó app kiểm tra lại theo luật, gửi thông báo nhắc uống thuốc và nhắc tái khám.
+
+**Bác sĩ (app + web)**
+
+- Xem ca khám theo ngày, gọi số tiếp theo, tạm hoãn, hoàn tất. Màn hình tự cập nhật theo Realtime.
+- Đọc phiếu tiền khám do AI lập và xem lịch sử khám, lịch sử xét nghiệm của bệnh nhân.
+- Chỉ định cận lâm sàng, kê đơn thuốc mẫu và hẹn ngày tái khám.
+
+**Phân quyền:** RLS trên từng bảng. Mỗi request tới API đều chạy SQL dưới đúng người dùng trong token. Web chỉ cho bác sĩ đăng nhập. Các hàm quản trị chỉ chạy được trong SQL Editor.
 
 ## Cấu trúc thư mục
 
 ```
-lib/
-  core/            theme, định dạng, kết nối Supabase, đơn thuốc, widget dùng chung
-  features/
-    auth/          chào mừng, đăng nhập, đăng ký, mật khẩu, hồ sơ, điều hướng theo vai trò
-    benh_nhan/     trang chủ bệnh nhân, thẻ hàng chờ
-    dat_lich/      chọn bệnh viện / bác sĩ / ca, xác nhận, lịch hẹn, kết quả khám
-    bac_si/        app bác sĩ: lịch khám, khám bệnh, bệnh nhân của tôi
-    web_bac_si/    trang web bác sĩ (màn hình gọi số, kê đơn, tái khám)
-    tro_ly_ai/     trợ lý AI (gọi Ollama), phiếu tiền khám, lịch sử chat
-    thuoc/         giờ sinh hoạt, AI xếp lịch uống thuốc, thông báo nhắc
-supabase/          các file SQL chạy theo thứ tự (xem supabase/README.md)
-web/               cấu hình Flutter Web
+lib/                 Frontend Flutter
+  core/              theme, gọi API, widget dùng chung
+  features/          auth, benh_nhan, dat_lich, bac_si, web_bac_si, tro_ly_ai,
+                     thuoc, can_lam_sang (sơ đồ + Dijkstra), giay_to (CCCD/BHYT), vien_phi
+api/MediBook.Api/    Backend ASP.NET Core Web API + Dockerfile   (xem api/README.md)
+supabase/            Script SQL: bảng, RLS, hàm, dữ liệu mẫu     (xem supabase/README.md)
+test/                Unit test (sơ đồ / Dijkstra, đọc QR CCCD, BHYT)
+docs/ollama.md       Hướng dẫn cài máy chủ AI cục bộ
+web/, firebase.json  Cấu hình Flutter Web + Firebase Hosting
 ```
 
-## Chạy dự án
+## Cài đặt và chạy
 
-### 1. Database (Supabase)
+**Yêu cầu:** Flutter 3.47 trở lên (Dart 3.13), .NET 10 SDK, một project Supabase. Muốn dùng AI thì cần thêm Ollama.
 
-Chạy lần lượt các file trong `supabase/` bằng **Supabase → SQL Editor** (thứ tự ở `supabase/README.md`).
-Sửa `lib/core/supabase_config.dart` thành URL và khoá **anon/publishable** của project Supabase của bạn
-(khoá này được phép nằm trong app vì quyền truy cập do RLS quyết định).
+1. **Database:** mở Supabase → SQL Editor, chạy lần lượt các file trong `supabase/` theo bảng thứ tự ở [supabase/README.md](supabase/README.md). Các file đã kèm sẵn dữ liệu mẫu.
+2. **Web API:**
+   ```bash
+   cd api/MediBook.Api
+   dotnet user-secrets set DB_CONNECTION "<chuỗi kết nối Session pooler của Supabase>"
+   dotnet run          # http://localhost:5260/swagger
+   ```
+   Biến môi trường và cách deploy Render xem ở [api/README.md](api/README.md).
+3. **App:** sửa URL và khoá anon trong `lib/core/supabase_config.dart`, địa chỉ API trong `lib/core/api_config.dart`, rồi chạy:
+   ```bash
+   flutter pub get
+   flutter run                          # app Android
+   flutter run -d chrome                # web bác sĩ
+   flutter test                         # chạy unit test
+   ```
+4. **Build và deploy:**
+   ```bash
+   flutter build apk --release                                        # APK cho bệnh nhân
+   flutter build web --release && firebase deploy --only hosting      # web bác sĩ
+   ```
+5. **AI (tuỳ chọn):** `ollama pull qwen3-vl:4b-instruct`. Sau đó vào app: Trợ lý AI → Lịch sử → Máy chủ AI cục bộ, nhập IP laptop. Chi tiết ở [docs/ollama.md](docs/ollama.md).
 
-### 2. Ứng dụng
+## Dữ liệu mẫu và tài khoản thử nghiệm
 
-```bash
-flutter pub get
-flutter run                 # app Android (bệnh nhân / bác sĩ)
-flutter run -d chrome       # web bác sĩ
-```
+- Có sẵn 4 bệnh viện thật ở TP.HCM, kèm khoa, bác sĩ và ca khám đến hết **31/12/2026**.
+- Có sẵn 6 dịch vụ cận lâm sàng (với kết quả mẫu), sơ đồ bệnh viện 4 tầng và thuốc mẫu Thuốc A–E có đơn giá.
+- Để thử tính năng CCCD, dùng QR mẫu với **dữ liệu giả**: `079205099999||Nguyễn Văn Mẫu|01012005|Nam|1 Đường Mẫu, Q.1, TP.HCM|15082021`. Có thể dán chuỗi này bằng nút "Dán chuỗi QR".
+- Mã thẻ BHYT mẫu: `DN4797912345678`, mức hưởng 80%.
 
-Chưa cài máy chủ AI thì app vẫn chạy bình thường: Trợ lý AI tự dùng **gợi ý theo từ khoá**,
-lịch uống thuốc tự xếp **theo luật**.
+| Vai trò | Tài khoản | Mật khẩu |
+|---|---|---|
+| Bác sĩ (app + web) | `bacsi1@medibook.test` … `bacsiN@medibook.test` | Gửi kèm bài nộp |
+| Bệnh nhân | Tài khoản demo gửi kèm bài nộp, hoặc tự đăng ký bằng email trong app | — |
 
-## Cài đặt máy chủ AI cục bộ (Ollama + Qwen3-VL)
-
-AI chạy trên một máy tính (laptop) trong **cùng mạng wifi / hotspot** với điện thoại. Điện thoại gửi câu hỏi tới máy này
-qua cổng `11434`. Không cần khoá API, dữ liệu sức khoẻ không rời khỏi mạng nội bộ.
-
-**Cấu hình khuyến nghị:** GPU NVIDIA ~4 GB VRAM trở lên (đã chạy tốt trên Quadro P1000 4 GB), RAM 16 GB.
-Không có GPU vẫn chạy được bằng CPU nhưng chậm hơn (mỗi câu trả lời ~30–60 giây).
-
-### Bước 1 — Cài Ollama và tải model
-
-Tải Ollama tại https://ollama.com/download (Windows: chạy `irm https://ollama.com/install.ps1 | iex` trong PowerShell).
-Khi mở lần đầu, chọn **"No thanks, I'll use Ollama locally"** (không dùng bản cloud).
-
-```powershell
-ollama pull qwen3-vl:4b-instruct      # ~3,3 GB, đọc được cả chữ và ảnh
-ollama run qwen3-vl:4b-instruct       # thử chat, gõ /bye để thoát
-```
-
-> Dùng bản **`-instruct`**. Bản `qwen3-vl:4b` mặc định là bản "Thinking", suy luận dài trước khi trả lời nên rất chậm.
-> Không dùng các bản có đuôi `-cloud` (chạy trên máy chủ của Ollama, không phải cục bộ).
-
-Tuỳ chọn — lưu model sang ổ khác: `setx OLLAMA_MODELS "D:\ollama_models"` rồi khởi động lại Ollama.
-
-### Bước 2 — Cho phép điện thoại kết nối tới Ollama
-
-Mặc định Ollama chỉ nhận kết nối từ chính máy đó.
-
-**Windows**
-
-```powershell
-# PowerShell thường
-setx OLLAMA_HOST "0.0.0.0"
-```
-Thoát Ollama (chuột phải biểu tượng con lạc đà ở khay hệ thống → **Quit Ollama**) rồi mở lại.
-
-```powershell
-# PowerShell chạy bằng quyền Administrator: mở cổng 11434 cho mạng riêng
-New-NetFirewallRule -DisplayName "Ollama MediBook" -Direction Inbound -Protocol TCP -LocalPort 11434 -Action Allow -Profile Private,Domain
-```
-Đặt mạng wifi đang dùng là **Private**: Settings → Network & internet → Wi-Fi → (tên mạng) → Network profile type: Private.
-
-**macOS / Linux**
-
-```bash
-# macOS
-launchctl setenv OLLAMA_HOST "0.0.0.0"     # rồi mở lại app Ollama
-# Linux (systemd)
-sudo systemctl edit ollama                  # thêm: [Service]  Environment="OLLAMA_HOST=0.0.0.0"
-sudo systemctl restart ollama
-```
-
-### Bước 3 — Lấy IP của máy và kiểm tra
-
-```powershell
-ipconfig        # Windows: lấy "IPv4 Address" của Wi-Fi, VD 192.168.1.5
-```
-Trên điện thoại (cùng wifi), mở trình duyệt vào `http://<IP>:11434` → thấy **"Ollama is running"** là thông.
-
-### Bước 4 — Nhập địa chỉ trong app
-
-App bệnh nhân → tab **Trợ lý AI** → nút **🕘 Lịch sử** → **Máy chủ AI cục bộ** → nhập IP (VD `192.168.1.5`)
-→ **Kiểm tra** → **Lưu**. Đổi mạng (VD dùng hotspot khi demo) thì chỉ cần sửa IP ở đây, không phải build lại app.
-
-Địa chỉ và tên model mặc định nằm ở `lib/features/tro_ly_ai/cau_hinh_ai.dart`.
-
-### Gỡ lỗi nhanh
-
-| Hiện tượng | Cách xử lý |
-|---|---|
-| App báo "Máy chủ AI đang không kết nối được…" | Kiểm tra Ollama đang chạy, cùng wifi, IP đúng (IP có thể đổi sau khi khởi động lại máy) |
-| Điện thoại mở `http://IP:11434` không được | Đã `setx OLLAMA_HOST` và **khởi động lại Ollama** chưa; tường lửa; mạng có để Private không |
-| Wifi trường / quán cà phê không kết nối được | Nhiều mạng công cộng chặn các máy nói chuyện với nhau → dùng hotspot của điện thoại |
-| `ollama list` trống sau khi đổi `OLLAMA_MODELS` | Model vẫn ở thư mục cũ: chép sang thư mục mới hoặc `ollama pull` lại |
-| Câu trả lời đầu tiên rất lâu | Lần đầu phải nạp model vào GPU (~15–30 giây); app tự "khởi động" model khi mở tab Trợ lý AI |
-
-## Web bác sĩ (Firebase Hosting)
-
-```bash
-flutter build web --release
-firebase deploy --only hosting        # cần Firebase CLI: npm install -g firebase-tools
-```
+Repo để public nên mật khẩu không ghi ở đây. Mật khẩu bác sĩ chỉ đặt trong SQL Editor.
 
 ## Bảo mật
 
-- Quyền truy cập dữ liệu do **RLS** trên Supabase quyết định; thao tác quan trọng đi qua hàm SQL có kiểm tra `auth.uid()`.
-- Không có khoá bí mật trong repo (mật khẩu bác sĩ chỉ nhập trong SQL Editor).
-- Hội thoại với AI, giờ sinh hoạt, lịch uống thuốc **chỉ lưu trên điện thoại**; phiếu tiền khám chỉ gửi khi bệnh nhân đồng ý.
-- AI chỉ gợi ý khoa và xếp giờ uống theo đúng đơn bác sĩ — không chẩn đoán, không kê thuốc, không đổi liều.
+- Repo không chứa khoá bí mật. Chuỗi kết nối DB chỉ nằm trong biến môi trường của Render. Khoá anon trong app thì được phép công khai vì quyền truy cập do RLS quyết định.
+- Hội thoại AI và lịch uống thuốc chỉ lưu trên điện thoại. Phiếu tiền khám chỉ gửi đi khi bệnh nhân đồng ý.
+- AI không chẩn đoán và không kê thuốc. AI chỉ gợi ý khoa, tóm tắt triệu chứng và xếp giờ uống thuốc theo đúng đơn của bác sĩ.

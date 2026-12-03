@@ -5,6 +5,10 @@
 -- đơn giản cho mọi khoản (khám, cận lâm sàng, thuốc), chưa xét đúng tuyến / trần thanh toán.
 
 -- ===== 1. CCCD và BHYT trong hồ sơ =====
+-- Các cột thông tin cá nhân đọc từ QR CCCD (thêm nếu bảng hồ sơ cũ chưa có)
+alter table ho_so add column if not exists dia_chi        text;
+alter table ho_so add column if not exists gioi_tinh      text;
+alter table ho_so add column if not exists ngay_sinh      date;
 alter table ho_so add column if not exists so_cccd        text;
 alter table ho_so add column if not exists ma_bhyt        text;
 alter table ho_so add column if not exists han_bhyt       date;
