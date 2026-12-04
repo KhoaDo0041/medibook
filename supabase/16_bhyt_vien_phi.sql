@@ -5,15 +5,23 @@
 -- đơn giản cho mọi khoản (khám, cận lâm sàng, thuốc), chưa xét đúng tuyến / trần thanh toán.
 
 -- ===== 1. CCCD và BHYT trong hồ sơ =====
--- Các cột thông tin cá nhân đọc từ QR CCCD (thêm nếu bảng hồ sơ cũ chưa có)
-alter table ho_so add column if not exists dia_chi        text;
-alter table ho_so add column if not exists gioi_tinh      text;
-alter table ho_so add column if not exists ngay_sinh      date;
 alter table ho_so add column if not exists so_cccd        text;
 alter table ho_so add column if not exists ma_bhyt        text;
 alter table ho_so add column if not exists han_bhyt       date;
 alter table ho_so add column if not exists muc_huong_bhyt smallint;
 alter table ho_so add column if not exists noi_dk_kcb     text;   -- nơi đăng ký khám chữa bệnh ban đầu
+
+-- Giới tính: bảng cũ có ràng buộc ho_so_gioi_tinh_check với giá trị khác với QR CCCD ("Nam" / "Nữ").
+-- Bỏ ràng buộc cũ, chuẩn hoá dữ liệu cũ rồi đặt lại ràng buộc theo cách ghi trên CCCD.
+alter table ho_so drop constraint if exists ho_so_gioi_tinh_check;
+update ho_so set gioi_tinh = case lower(trim(gioi_tinh))
+    when 'nam' then 'Nam' when 'male' then 'Nam' when 'm' then 'Nam'
+    when 'nữ' then 'Nữ' when 'nu' then 'Nữ' when 'female' then 'Nữ' when 'f' then 'Nữ'
+    when 'khác' then 'Khác' when 'khac' then 'Khác' when 'other' then 'Khác'
+    else null end
+  where gioi_tinh is not null and gioi_tinh not in ('Nam', 'Nữ', 'Khác');
+alter table ho_so add constraint ho_so_gioi_tinh_check
+  check (gioi_tinh is null or gioi_tinh in ('Nam', 'Nữ', 'Khác'));
 
 alter table ho_so drop constraint if exists ho_so_cccd_hop_le;
 alter table ho_so add constraint ho_so_cccd_hop_le check (so_cccd is null or so_cccd ~ '^[0-9]{12}$');
