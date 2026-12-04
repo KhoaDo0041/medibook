@@ -749,23 +749,31 @@ class _TrangWebBacSiState extends State<TrangWebBacSi> {
           color: AppTheme.mauNhanNhat,
           borderRadius: BorderRadius.circular(AppTheme.boGoc),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.biotech_outlined, color: AppTheme.mauNhan),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Cần chụp chiếu, xét nghiệm trước khi kết luận? Bệnh nhân đi theo lộ trình '
-                'trong app rồi quay lại, được ưu tiên gọi vào.',
-                style: chu.bodySmall,
-              ),
+            Row(
+              children: [
+                const Icon(Icons.biotech_outlined, color: AppTheme.mauNhan),
+                const SizedBox(width: 10),
+                Text(
+                  'Cận lâm sàng',
+                  style: chu.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
+            const SizedBox(height: 6),
+            Text(
+              'Cần chụp chiếu, xét nghiệm trước khi kết luận? Bệnh nhân đi theo lộ trình '
+              'trong app rồi quay lại, được ưu tiên gọi vào.',
+              style: chu.bodySmall,
+            ),
+            const SizedBox(height: 12),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: AppTheme.mauNhan),
               onPressed: _dangXuLy ? null : () => _guiChiDinh(dk),
               icon: const Icon(Icons.add_task_rounded, size: 18),
-              label: const Text('Chỉ định CLS'),
+              label: const Text('Chỉ định cận lâm sàng'),
             ),
           ],
         ),
