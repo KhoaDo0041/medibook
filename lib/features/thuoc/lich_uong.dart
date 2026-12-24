@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/don_thuoc.dart';
 import '../../core/supabase_client.dart';
 import '../tro_ly_ai/cau_hinh_ai.dart';
+import '../tro_ly_ai/may_chu_ai.dart';
 import 'thoi_quen.dart';
 
 /// Giờ uống trong ngày của một loại thuốc.
@@ -304,6 +305,7 @@ class XepLich {
           'thoi_diem': don[i].thoiDiem.nhan,
         },
     ];
+    await MayChuAi.nap(CauHinhAi.model);
     final res = await http
         .post(
           Uri.parse('${CauHinhAi.mayChu}/api/chat'),
@@ -311,8 +313,8 @@ class XepLich {
           body: jsonEncode({
             'model': CauHinhAi.model,
             'stream': false,
-            'keep_alive': '30m',
-            'options': {'temperature': nhietDo},
+            'keep_alive': MayChuAi.giuModel,
+            'options': {'temperature': nhietDo, 'num_ctx': MayChuAi.numCtx},
             'format': {
               'type': 'object',
               'properties': {

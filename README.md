@@ -22,7 +22,7 @@ Bệnh nhân đặt lịch khám qua app và theo dõi số thứ tự theo th�
 | Frontend | Flutter / Dart: app Android cho bệnh nhân và bác sĩ, Flutter Web cho bác sĩ (Firebase Hosting) |
 | Backend | ASP.NET Core Web API (.NET 10), Docker, deploy trên Render |
 | Cơ sở dữ liệu | PostgreSQL trên Supabase: Row Level Security, Auth (đăng nhập / OTP), Realtime (hàng chờ) |
-| AI | Qwen3-VL 4B instruct chạy bằng Ollama, hiểu được cả chữ lẫn ảnh, trả về JSON theo khuôn |
+| AI | Qwen3-VL 4B instruct (tư vấn bệnh nhân) và MedGemma 1.5 4B (gợi ý đọc ảnh kết quả cho bác sĩ), cùng chạy bằng Ollama trên laptop |
 | Khác | mobile_scanner (quét QR CCCD), flutter_local_notifications, flutter_tts, geolocator |
 
 ```
@@ -42,7 +42,8 @@ App Flutter ──HTTPS + token──▶ Web API (Render) ──SQL──▶ Pos
 - **Hàng chờ trực tiếp:** khi tới lượt, điện thoại rung và đọc to số.
 - **Cận lâm sàng:**
   - Bệnh nhân xem các chỉ định và thanh toán (mô phỏng, đã trừ BHYT).
-  - **Sơ đồ bệnh viện:** app vẽ đường đi ngắn nhất (thuật toán Dijkstra) tới từng khu và đưa ra hướng dẫn từng bước.
+  - **Thứ tự đi tối ưu:** khi có nhiều chỉ định, app sắp thứ tự các phòng để tổng quãng đường ngắn nhất (Held–Karp, khoảng cách lấy từ Dijkstra), mục cần nhịn ăn đi trước.
+  - **Sơ đồ bệnh viện:** app vẽ hai tuyến đường (nhanh nhất theo Dijkstra và một đường khác), chỉ dẫn từng bước bằng giọng nói. Vị trí được ước lượng theo số bước chân, đi tới đâu đoạn đường đã vẽ ngắn dần tới đó.
   - Làm xong thì quay lại phòng khám và được gọi ưu tiên.
 - **CCCD / BHYT:**
   - Quét mã QR trên CCCD để tự điền họ tên, ngày sinh và địa chỉ.
@@ -57,6 +58,7 @@ App Flutter ──HTTPS + token──▶ Web API (Render) ──SQL──▶ Pos
 - Xem ca khám theo ngày, gọi số tiếp theo, tạm hoãn, hoàn tất. Màn hình tự cập nhật theo Realtime.
 - Đọc phiếu tiền khám do AI lập và xem lịch sử khám, lịch sử xét nghiệm của bệnh nhân.
 - Chỉ định cận lâm sàng, kê đơn thuốc mẫu và hẹn ngày tái khám.
+- **AI gợi ý đọc ảnh kết quả** (trên app): chụp hoặc chọn ảnh phim X-quang, phiếu xét nghiệm → MedGemma mô tả điểm đáng chú ý để bác sĩ tham khảo.
 
 **Phân quyền:** RLS trên từng bảng. Mỗi request tới API đều chạy SQL dưới đúng người dùng trong token. Web chỉ cho bác sĩ đăng nhập. Các hàm quản trị chỉ chạy được trong SQL Editor.
 
@@ -103,7 +105,7 @@ web/, firebase.json  Cấu hình Flutter Web + Firebase Hosting
 ## Dữ liệu mẫu và tài khoản thử nghiệm
 
 - Có sẵn 4 bệnh viện thật ở TP.HCM, kèm khoa, bác sĩ và ca khám đến hết **31/12/2026**.
-- Có sẵn 6 dịch vụ cận lâm sàng (với kết quả mẫu), sơ đồ bệnh viện 4 tầng và thuốc mẫu Thuốc A–E có đơn giá.
+- Có sẵn 10 dịch vụ cận lâm sàng (với kết quả mẫu), sơ đồ bệnh viện 2 toà nhà, 4 tầng và thuốc mẫu Thuốc A–E có đơn giá.
 - Để thử tính năng CCCD, dùng QR mẫu với **dữ liệu giả**: `079205099999||Nguyễn Văn Mẫu|01012005|Nam|1 Đường Mẫu, Q.1, TP.HCM|15082021`. Có thể dán chuỗi này bằng nút "Dán chuỗi QR".
 - Mã thẻ BHYT mẫu: `DN4797912345678`, mức hưởng 80%.
 

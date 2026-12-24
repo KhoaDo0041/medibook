@@ -12,6 +12,7 @@ import '../auth/dich_vu_tai_khoan.dart';
 import '../dat_lich/man_hinh_chon_benh_vien.dart';
 import 'cau_hinh_ai.dart';
 import 'dich_vu_ai.dart';
+import 'may_chu_ai.dart';
 import 'lich_su_chat.dart';
 
 /// Tab "Trợ lý AI": trò chuyện về triệu chứng, chụp ảnh nhận định sơ bộ,
@@ -223,7 +224,9 @@ class _TabTroLyAiState extends State<TabTroLyAi> {
             capNhat(() {
               dangKiemTra = false;
               ok = loi == null;
-              thongBao = loi ?? 'Kết nối được, máy chủ đã có model ${CauHinhAi.model}';
+              thongBao = loi ??
+                  'Kết nối được, máy chủ đã có model ${CauHinhAi.model}. '
+                      '${CauHinhAi.coModelDocAnh ? 'Có cả model đọc ảnh ${CauHinhAi.modelDocAnh} cho bác sĩ.' : 'Chưa có model đọc ảnh cho bác sĩ (ollama pull ${CauHinhAi.modelDocAnh}).'}';
             });
           }
 
@@ -1417,9 +1420,16 @@ class _DangGoState extends State<_DangGo> with SingleTickerProviderStateMixin {
                 ),
               ),
             const SizedBox(width: 10),
-            const Text(
-              'Đang suy nghĩ…',
-              style: TextStyle(color: AppTheme.mauChuNhat, fontSize: 13),
+            Flexible(
+              child: ValueListenableBuilder(
+                valueListenable: MayChuAi.dangNap,
+                builder: (_, dangNap, _) => Text(
+                  dangNap
+                      ? 'Đang nạp AI trên máy chủ, lần đầu có thể mất vài phút…'
+                      : 'Đang suy nghĩ…',
+                  style: const TextStyle(color: AppTheme.mauChuNhat, fontSize: 13),
+                ),
+              ),
             ),
           ],
         ),

@@ -23,6 +23,8 @@ nhiều lần mà không bị trùng dữ liệu. File sau có thể sửa lại
 | 15 | `14_can_lam_sang.sql` | Cận lâm sàng: danh mục dịch vụ (X-quang, xét nghiệm…), chỉ định của lượt khám, trạng thái `lam_cls` / `cho_doc_kq`, thanh toán mô phỏng; sơ đồ bệnh viện (`khu_vuc`, `loi_di`) để app chỉ đường trong viện bằng Dijkstra; gọi số ưu tiên người đã có kết quả |
 | 16 | `15_ca_kham_thang_12.sql` | Thêm ca khám đến hết tháng 12 |
 | 17 | `16_bhyt_vien_phi.sql` | CCCD + thẻ BHYT trong `ho_so` (mã thẻ 15 ký tự tự suy mức hưởng); đơn giá thuốc; bảng `hoa_don`; thanh toán cận lâm sàng và viện phí (tiền khám + thuốc) đã trừ BHYT; lịch sử xét nghiệm cho bệnh nhân và bác sĩ |
+| 18 | `17_so_do_nhieu_duong.sql` | Thêm hành lang phụ và cầu thang bộ vào sơ đồ bệnh viện để app vẽ được hai tuyến đường (nhanh nhất và một đường khác). Chạy lại file 14 thì phải chạy lại file này |
+| 19 | `18_mo_rong_benh_vien.sql` | Mở rộng sơ đồ thành hai toà nhà có cầu nối, tách riêng từng phòng cận lâm sàng, thêm 4 dịch vụ (CT ngực, siêu âm tim, đo hô hấp, nội soi dạ dày). Chạy lại file 14 hoặc 17 thì phải chạy lại file này |
 
 ## Bảng nghiệp vụ (14 bảng)
 

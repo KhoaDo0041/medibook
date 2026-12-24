@@ -13,6 +13,12 @@ class CauHinhAi {
 
   static String mayChu = macDinh;
 
+  /// Model thứ hai dùng cho bác sĩ đọc ảnh kết quả cận lâm sàng (xem can_lam_sang/ai_doc_anh.dart).
+  static const String modelDocAnh = 'medgemma1.5:4b';
+
+  /// Kết quả lần kiểm tra gần nhất: máy chủ đã có model đọc ảnh chưa.
+  static bool coModelDocAnh = false;
+
   /// Đọc địa chỉ đã lưu (gọi một lần khi mở app).
   static Future<void> tai() async {
     try {
@@ -53,6 +59,7 @@ class CauHinhAi {
       final ds = (jsonDecode(r.body)['models'] as List? ?? [])
           .map((m) => m['name'] as String? ?? '')
           .toList();
+      coModelDocAnh = ds.contains(modelDocAnh);
       if (!ds.contains(model)) {
         return 'Đã kết nối nhưng máy chủ chưa có model $model';
       }

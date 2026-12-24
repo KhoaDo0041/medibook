@@ -58,6 +58,7 @@ class ChiDinhCls {
   final int thuTu;
   final bool xong;
   final String? ketQua;
+  final DateTime? thoiDiemXong;
   final DichVuClsMuc dichVu;
 
   const ChiDinhCls({
@@ -66,6 +67,7 @@ class ChiDinhCls {
     required this.xong,
     required this.dichVu,
     this.ketQua,
+    this.thoiDiemXong,
   });
 
   factory ChiDinhCls.tuJson(Map<String, dynamic> j) => ChiDinhCls(
@@ -73,6 +75,7 @@ class ChiDinhCls {
     thuTu: (j['thu_tu'] as num).toInt(),
     xong: j['trang_thai'] == 'xong',
     ketQua: j['ket_qua'] as String?,
+    thoiDiemXong: DateTime.tryParse((j['thoi_diem_xong'] as String?) ?? ''),
     dichVu: DichVuClsMuc.tuJson({
       ...j,
       'id': j['dich_vu_id'],
@@ -118,6 +121,19 @@ class LoTrinhCls {
       for (final c in (j['chi_dinh'] as List? ?? const []))
         ChiDinhCls.tuJson(Map<String, dynamic>.from(c as Map)),
     ],
+  );
+
+  /// Bản sao với danh sách chỉ định đã sắp lại (theo thứ tự nên đi).
+  LoTrinhCls voiChiDinh(List<ChiDinhCls> ds) => LoTrinhCls(
+    luotKhamId: luotKhamId,
+    trangThai: trangThai,
+    soThuTu: soThuTu,
+    daThanhToan: daThanhToan,
+    tenBacSi: tenBacSi,
+    tongTien: tongTien,
+    chiDinh: ds,
+    soPhong: soPhong,
+    tang: tang,
   );
 
   bool get coChiDinh => chiDinh.isNotEmpty;

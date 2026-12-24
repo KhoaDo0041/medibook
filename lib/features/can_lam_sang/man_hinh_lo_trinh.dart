@@ -6,6 +6,7 @@ import '../vien_phi/hoa_don.dart';
 import 'dich_vu_cls.dart';
 import 'man_hinh_so_do.dart';
 import 'mo_hinh_cls.dart';
+import 'thu_tu_di.dart';
 
 /// Lộ trình khám của bệnh nhân sau khi bác sĩ chỉ định cận lâm sàng:
 /// thanh toán → đi từng khu (chỉ đường bằng sơ đồ) → quay lại phòng khám.
@@ -20,6 +21,7 @@ class ManHinhLoTrinh extends StatefulWidget {
 
 class _ManHinhLoTrinhState extends State<ManHinhLoTrinh> {
   LoTrinhCls? _lt;
+  ThuTuDi? _thuTu; // thứ tự các phòng còn lại; null nếu không tải được sơ đồ
   String? _loi;
   bool _dangGui = false;
 
@@ -31,15 +33,39 @@ class _ManHinhLoTrinhState extends State<ManHinhLoTrinh> {
 
   Future<void> _tai() async {
     try {
-      final lt = await DichVuCls.loTrinh(widget.luotKhamId);
+      final (lt, thuTu) = await _sapThuTu(await DichVuCls.loTrinh(widget.luotKhamId));
       if (mounted) {
         setState(() {
           _lt = lt;
+          _thuTu = thuTu;
           _loi = null;
         });
       }
     } on LoiCls catch (e) {
       if (mounted) setState(() => _loi = e.thongBao);
+    }
+  }
+
+  /// Phòng đã làm xếp trước theo thời điểm xong; phòng chưa làm sắp lại cho đường đi ngắn nhất,
+  /// tính từ chỗ bệnh nhân đang đứng. Không tải được sơ đồ thì giữ thứ tự máy chủ đưa.
+  Future<(LoTrinhCls, ThuTuDi?)> _sapThuTu(LoTrinhCls lt) async {
+    try {
+      final soDo = await DichVuCls.soDo();
+      final xong = lt.chiDinh.where((c) => c.xong).toList()
+        ..sort((a, b) {
+          final ta = a.thoiDiemXong, tb = b.thoiDiemXong;
+          return ta == null || tb == null ? a.thuTu - b.thuTu : ta.compareTo(tb);
+        });
+      final thuTu = ThuTuDi.tinh(
+        soDo,
+        tu: xong.isEmpty ? lt.maPhongKham : xong.last.dichVu.maKhu,
+        ve: lt.maPhongKham,
+        chiDinh: lt.chiDinh.where((c) => !c.xong).toList(),
+      );
+      if (thuTu == null) return (lt, null);
+      return (lt.voiChiDinh([...xong, ...thuTu.chiDinh]), thuTu);
+    } on LoiCls {
+      return (lt, null);
     }
   }
 
@@ -232,6 +258,10 @@ class _ManHinhLoTrinhState extends State<ManHinhLoTrinh> {
             color: AppTheme.mauNhan,
           ),
         ),
+        if (_thuTu case final t? when dangLam && t.chiDinh.length > 1) ...[
+          const SizedBox(height: 14),
+          _TheThuTu(thuTu: t, tenPhong: lt.tenPhong),
+        ],
         const SizedBox(height: 18),
         ...buoc,
         if (daQuayLai) ...[
@@ -268,6 +298,63 @@ class _ManHinhLoTrinhState extends State<ManHinhLoTrinh> {
               daDen: () => _denKhu(cd),
             )
           : null,
+    );
+  }
+}
+
+/// Thẻ giải thích thứ tự đi: các phòng còn lại, tổng quãng đường, lợi được bao nhiêu.
+class _TheThuTu extends StatelessWidget {
+  final ThuTuDi thuTu;
+  final String tenPhong;
+
+  const _TheThuTu({required this.thuTu, required this.tenPhong});
+
+  @override
+  Widget build(BuildContext context) {
+    final chu = Theme.of(context).textTheme;
+    // "Khu A · X-quang" → "X-quang"; chỉ định cùng phòng chỉ ghi một lần
+    final phong = <String>{
+      for (final c in thuTu.chiDinh) c.dichVu.tenKhu.split('·').last.trim(),
+    };
+    final tietKiem = thuTu.tietKiem.round();
+    final coNhinAn = thuTu.chiDinh.any((c) => c.dichVu.canNhinAn) &&
+        thuTu.chiDinh.any((c) => !c.dichVu.canNhinAn);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.mauChinhNhat,
+        borderRadius: BorderRadius.circular(AppTheme.boGocThe),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.route_rounded, color: AppTheme.mauChinhDam),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  [...phong, tenPhong].join(' → '),
+                  style: chu.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tietKiem > 0
+                      ? 'Tổng ${thuTu.met.round()} m, ngắn hơn $tietKiem m so với đi lần lượt theo tầng'
+                      : 'Tổng ${thuTu.met.round()} m, đã là thứ tự ngắn nhất',
+                  style: chu.bodySmall,
+                ),
+                if (coNhinAn)
+                  Text(
+                    'Mục cần nhịn ăn được xếp trước để bạn sớm được ăn',
+                    style: chu.bodySmall?.copyWith(color: AppTheme.mauChuNhat),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

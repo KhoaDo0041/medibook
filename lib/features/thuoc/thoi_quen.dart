@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/supabase_client.dart';
 import '../tro_ly_ai/cau_hinh_ai.dart';
+import '../tro_ly_ai/may_chu_ai.dart';
 
 /// "07:05" ↔ số phút tính từ 00:00
 String chuPhut(int phut) =>
@@ -113,6 +114,7 @@ class ThoiQuen {
   static Future<ThoiQuen?> tuCauNoi(String cau, {ThoiQuen goc = macDinh}) async {
     const chuoi = {'type': 'string'};
     try {
+      await MayChuAi.nap(CauHinhAi.model);
       final res = await http
           .post(
             Uri.parse('${CauHinhAi.mayChu}/api/chat'),
@@ -120,8 +122,8 @@ class ThoiQuen {
             body: jsonEncode({
               'model': CauHinhAi.model,
               'stream': false,
-              'keep_alive': '30m',
-              'options': {'temperature': 0},
+              'keep_alive': MayChuAi.giuModel,
+              'options': {'temperature': 0, 'num_ctx': MayChuAi.numCtx},
               'format': {
                 'type': 'object',
                 'properties': {

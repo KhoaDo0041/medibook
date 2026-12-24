@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'cau_hinh_ai.dart';
+import 'may_chu_ai.dart';
 import '../../core/api_client.dart';
 
 enum MucDo { thongThuong, nenKhamSom, capCuu }
@@ -220,25 +222,13 @@ typedef _Khoa = ({int id, String ten});
 class DichVuAi {
   static const _soTinToiDa = 12;
   static List<_Khoa>? _boNhoKhoa;
-  static DateTime? _lanKhoiDong;
 
-  /// Nạp sẵn model vào GPU (gọi khi mở tab Trợ lý AI) để câu hỏi đầu tiên không phải chờ lâu.
-  /// Ollama: gửi /api/generate không có prompt thì chỉ nạp model. Lỗi thì bỏ qua.
+  /// Nạp sẵn model khi mở tab Trợ lý AI để câu hỏi đầu tiên không phải chờ lâu. Lỗi thì bỏ qua,
+  /// lúc hỏi sẽ nạp lại và báo nguyên nhân.
   static Future<void> khoiDong() async {
-    final truoc = _lanKhoiDong;
-    if (truoc != null && DateTime.now().difference(truoc).inMinutes < 10) return;
-    _lanKhoiDong = DateTime.now();
     try {
-      await http
-          .post(
-            Uri.parse('${CauHinhAi.mayChu}/api/generate'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'model': CauHinhAi.model, 'keep_alive': '30m'}),
-          )
-          .timeout(const Duration(seconds: 90));
-    } catch (_) {
-      _lanKhoiDong = null; // máy chủ chưa bật: lần sau thử lại
-    }
+      await MayChuAi.nap(CauHinhAi.model);
+    } catch (_) {}
   }
 
   Future<KetQuaAi> hoi(List<TinNhan> hoiThoai, {Uint8List? anh}) async {
@@ -262,10 +252,19 @@ class DichVuAi {
     }
 
     try {
+      await MayChuAi.nap(CauHinhAi.model);
       return await _hoiOllama(tin, khoa, anh, phieuCu);
     } catch (e) {
       debugPrint('[MediBook][AI] Ollama lỗi: $e → dùng gợi ý dự phòng');
-      return _goiYDuPhong(tin, khoa, coAnh: anh != null);
+      // Báo đúng nguyên nhân thay vì lúc nào cũng "không kết nối được"
+      final lyDo = e is TimeoutException
+          ? 'Máy chủ AI phản hồi quá lâu'
+          : e is http.ClientException
+          ? 'Máy chủ AI đang không kết nối được'
+          : e is ThieuModelAi
+          ? 'Máy chủ AI chưa tải model ${CauHinhAi.model}'
+          : 'Máy chủ AI trả lời bị lỗi';
+      return _goiYDuPhong(tin, khoa, coAnh: anh != null, lyDo: lyDo);
     }
   }
 
@@ -358,12 +357,12 @@ class DichVuAi {
             'messages': messages,
             'stream': false,
             'format': _schema,
-            'keep_alive': '30m', // giữ model trong GPU để lần sau trả lời nhanh
-            'options': {'temperature': 0.3, 'num_ctx': 6144},
+            'keep_alive': MayChuAi.giuModel, // giữ model trong GPU để lần sau trả lời nhanh
+            'options': {'temperature': 0.3, 'num_ctx': MayChuAi.numCtx},
           }),
         )
-        // Lần đầu phải nạp model vào GPU nên cho chờ lâu hơn
-        .timeout(Duration(seconds: anh == null ? 90 : 150));
+        // Chỉ tính thời gian trả lời: model đã được nạp xong ở bước trước
+        .timeout(Duration(seconds: anh == null ? 150 : 210));
 
     if (res.statusCode != 200) {
       throw Exception('HTTP ${res.statusCode}: ${res.body}');
@@ -391,6 +390,11 @@ class DichVuAi {
     };
     var traLoi = (j['tra_loi'] as String?)?.trim() ?? '';
     if (traLoi.isEmpty) throw Exception('AI trả lời rỗng');
+    final tinMoi = tin.lastWhere((t) => t.laNguoiDung, orElse: () => tin.last);
+    if (mucDo == MucDo.capCuu && !_co(tinMoi.noiDung.toLowerCase(), _tuNguyHiem)) {
+      // AI nói "cấp cứu" chỉ vì lịch sử trò chuyện → hạ xuống "nên khám sớm", tiếp tục hỏi bình thường
+      mucDo = MucDo.nenKhamSom;
+    }
     if (mucDo == MucDo.capCuu) {
       return KetQuaAi(
         traLoi: traLoi,
@@ -541,10 +545,19 @@ $danhSach''';
     (x) => RegExp('(^|[^\\p{L}])$x([^\\p{L}]|\$)', unicode: true).hasMatch(loi),
   );
 
+  /// Lớp 2 (code, không cần AI): cụm từ CHẮC CHẮN nguy hiểm → báo 115 ngay.
+  /// "khó thở" nói chung (VD "hơi khó thở khi leo cầu thang") không nằm ở đây, để AI hỏi thêm.
   static const _tuCapCuu = [
-    'đau ngực', 'khó thở', 'méo miệng', 'nói khó', 'liệt', 'co giật', 'ngất',
-    'bất tỉnh', 'lơ mơ', 'nôn ra máu', 'chảy máu không cầm', 'cổ cứng',
+    'đau ngực dữ dội', 'đau thắt ngực', 'khó thở nặng', 'khó thở dữ dội', 'thở không nổi',
+    'không thở được', 'tím tái', 'méo miệng', 'nói khó', 'yếu liệt', 'liệt nửa người',
+    'co giật', 'ngất', 'bất tỉnh', 'lơ mơ', 'nôn ra máu', 'chảy máu không cầm', 'cổ cứng',
     'tự tử', 'tự hại',
+  ];
+
+  /// Từ có thể là dấu hiệu nguy hiểm. AI chỉ được kết luận "cấp cứu" khi TIN MỚI NHẤT có một
+  /// trong các từ này — tránh việc lịch sử trò chuyện từng nhắc "khó thở" làm mọi câu sau đều ra 115.
+  static const _tuNguyHiem = [
+    ..._tuCapCuu, 'đau ngực', 'tức ngực', 'khó thở', 'liệt', 'chảy máu', 'sốt cao', 'lú lẫn',
   ];
 
   KetQuaAi? _kiemTraCapCuu(List<TinNhan> tin) {
@@ -617,7 +630,12 @@ $danhSach''';
   }
 
   /// Lớp 3: máy chủ AI không phản hồi → gợi ý nhanh theo từ khoá.
-  KetQuaAi _goiYDuPhong(List<TinNhan> tin, List<_Khoa> khoa, {required bool coAnh}) {
+  KetQuaAi _goiYDuPhong(
+    List<TinNhan> tin,
+    List<_Khoa> khoa, {
+    required bool coAnh,
+    String lyDo = 'Máy chủ AI đang không kết nối được',
+  }) {
     final loi = _loiBenhNhan(tin);
     final goiY = _goiYTheoTuKhoa(loi, khoa, coAnh: coAnh);
     final khamSom = _co(loi, _tuKhamSom);
@@ -626,7 +644,7 @@ $danhSach''';
       traLoi:
           'Dựa trên những gì bạn kể, bạn nên đến khám $tenKhoa.'
           '${khamSom ? ' Triệu chứng đã kéo dài hoặc nặng dần, bạn nên đi khám sớm.' : ''}'
-          '\n\n(Máy chủ AI đang không kết nối được nên đây là gợi ý nhanh theo từ khoá. '
+          '\n\n($lyDo nên đây là gợi ý nhanh theo từ khoá. '
           'Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ.)',
       mucDo: khamSom ? MucDo.nenKhamSom : MucDo.thongThuong,
       canHoiThem: false,

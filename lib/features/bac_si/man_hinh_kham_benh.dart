@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_theme.dart';
 import '../../core/don_thuoc.dart';
 import '../../core/widgets/khung_ke_don.dart';
+import '../can_lam_sang/ai_doc_anh.dart';
 import '../can_lam_sang/chon_chi_dinh.dart';
 import '../can_lam_sang/dich_vu_cls.dart';
 import '../can_lam_sang/mo_hinh_cls.dart';
@@ -633,6 +634,8 @@ class _ManHinhKhamBenhState extends State<ManHinhKhamBenh> {
                       fontStyle: c.xong ? FontStyle.normal : FontStyle.italic,
                     ),
                   ),
+                  if (c.xong)
+                    NutAiDocAnh(tenDichVu: c.dichVu.ten, ketQuaChu: c.ketQua),
                 ],
               ),
             ),

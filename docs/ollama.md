@@ -71,4 +71,14 @@ App bệnh nhân → tab **Trợ lý AI** → nút **🕘 Lịch sử** → **M�
 | Điện thoại mở `http://IP:11434` không được | Đã `setx OLLAMA_HOST` và **khởi động lại Ollama** chưa; tường lửa; mạng có để Private không |
 | Wifi trường / quán cà phê không kết nối được | Nhiều mạng công cộng chặn các máy nói chuyện với nhau → dùng hotspot của điện thoại |
 | `ollama list` trống sau khi đổi `OLLAMA_MODELS` | Model vẫn ở thư mục cũ: chép sang thư mục mới hoặc `ollama pull` lại |
-| Câu trả lời đầu tiên rất lâu | Lần đầu phải nạp model vào GPU (~15–30 giây); app tự "khởi động" model khi mở tab Trợ lý AI |
+| Câu đầu tiên chờ vài phút | Ollama đang đọc model (hơn 3 GB) từ ổ đĩa. Để model trên ổ SSD: chép thư mục model sang ổ SSD, `setx OLLAMA_MODELS "C:\ollama_models"`, khởi động lại Ollama. Nạp xong rồi thì các câu sau trả lời trong vài chục giây |
+
+## Model thứ hai: MedGemma đọc ảnh kết quả (cho bác sĩ)
+
+```powershell
+ollama pull medgemma1.5:4b      # ~3,3 GB, Google, huấn luyện trên ảnh y khoa (X-quang, da liễu, phiếu xét nghiệm…)
+```
+
+App bác sĩ → màn khám → khối Kết quả cận lâm sàng → **AI gợi ý đọc ảnh kết quả** → chọn/chụp ảnh → Phân tích.
+Dùng chung địa chỉ máy chủ với Trợ lý AI. Máy 4 GB VRAM không giữ được cả hai model cùng lúc: đặt `setx OLLAMA_MAX_LOADED_MODELS "1"` để Ollama tự đổi model; mỗi lần đổi mất ~10–30 giây trên SSD, vài phút trên HDD.
+Kết quả chỉ là gợi ý tham khảo, bác sĩ là người kết luận.
