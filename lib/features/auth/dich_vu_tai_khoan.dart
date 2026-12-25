@@ -86,6 +86,45 @@ class DichVuTaiKhoan {
     return hoSo;
   }
 
+  /// Số CCCD này đã có tài khoản bệnh nhân chưa.
+  static Future<bool> cccdDaCoTaiKhoan(String soCccd) async {
+    try {
+      final kq = await Api.post('/api/tai-khoan/cccd/kiem-tra', {
+        'soCccd': soCccd,
+      });
+      return kq is Map && kq['daCoTaiKhoan'] == true;
+    } on LoiApi catch (e) {
+      throw LoiTaiKhoan(e.thongBao);
+    }
+  }
+
+  /// Đăng nhập bằng CCCD + mật khẩu. API tìm email theo số CCCD, nhờ Supabase
+  /// kiểm tra mật khẩu rồi trả refresh token để app mở phiên đăng nhập.
+  static Future<HoSo> dangNhapCccd({
+    required String soCccd,
+    required String matKhau,
+  }) async {
+    try {
+      final kq = await Api.post('/api/tai-khoan/cccd/dang-nhap', {
+        'soCccd': soCccd,
+        'matKhau': matKhau,
+      });
+      await supabase.auth.setSession((kq as Map)['refreshToken'] as String);
+    } on LoiApi catch (e) {
+      throw LoiTaiKhoan(e.thongBao);
+    } on AuthException catch (e) {
+      throw LoiTaiKhoan('Đăng nhập thất bại: ${e.message}');
+    }
+    final hoSo = await layHoSoHienTai();
+    if (hoSo == null) {
+      await dangXuat();
+      throw const LoiTaiKhoan(
+        'Tài khoản chưa có hồ sơ. Vui lòng liên hệ hỗ trợ.',
+      );
+    }
+    return hoSo;
+  }
+
   /// Bác sĩ đang đăng nhập còn làm việc không (trang_thai = 'da_duyet').
   static Future<bool> bacSiConHoatDong() async {
     final kq = await Api.get('/api/tai-khoan/con-hoat-dong');

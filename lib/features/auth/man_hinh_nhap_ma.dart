@@ -7,13 +7,17 @@ import '../../core/app_theme.dart';
 import '../../core/widgets/khung_xac_thuc.dart';
 import '../../core/widgets/hieu_ung.dart';
 import '../benh_nhan/trang_chu_benh_nhan.dart';
+import '../giay_to/giay_to.dart';
 import 'dich_vu_tai_khoan.dart';
 
 /// Màn hình nhập mã xác nhận được gửi đến email sau khi đăng ký.
 class ManHinhNhapMa extends StatefulWidget {
   final String email;
 
-  const ManHinhNhapMa({super.key, required this.email});
+  /// CCCD đã quét lúc đăng ký: xác nhận email xong thì lưu luôn vào hồ sơ.
+  final ThongTinCccd? cccd;
+
+  const ManHinhNhapMa({super.key, required this.email, this.cccd});
 
   @override
   State<ManHinhNhapMa> createState() => _ManHinhNhapMaState();
@@ -72,7 +76,19 @@ class _ManHinhNhapMaState extends State<ManHinhNhapMa> {
         email: widget.email,
         ma: ma,
       );
+      final loiCccd = await _luuCccd();
       if (!mounted) return;
+      if (loiCccd != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 8),
+            content: Text(
+              'Đã tạo tài khoản nhưng chưa lưu được CCCD: $loiCccd. '
+              'Bạn có thể thêm lại ở tab Hồ sơ.',
+            ),
+          ),
+        );
+      }
       Navigator.of(context).pushAndRemoveUntil(
         trangMem(TrangChuBenhNhan(hoSo: hoSo)),
         (route) => false,
@@ -85,6 +101,27 @@ class _ManHinhNhapMaState extends State<ManHinhNhapMa> {
       setState(() => _loi = 'Có lỗi xảy ra. Vui lòng thử lại.');
     } finally {
       if (mounted) setState(() => _dangXuLy = false);
+    }
+  }
+
+  /// Lưu CCCD vào hồ sơ vừa tạo. Trả về lý do nếu lỗi: tài khoản đã tạo xong
+  /// nên vẫn cho vào app, không bắt nhập lại mã.
+  Future<String?> _luuCccd() async {
+    final c = widget.cccd;
+    if (c == null) return null;
+    try {
+      await DichVuGiayTo.luu(
+        soCccd: c.soCccd,
+        hoTen: c.hoTen,
+        ngaySinh: c.ngaySinh,
+        gioiTinh: c.gioiTinh,
+        diaChi: c.diaChi,
+      );
+      return null;
+    } on LoiGiayTo catch (e) {
+      return e.thongBao;
+    } catch (_) {
+      return 'có lỗi xảy ra';
     }
   }
 

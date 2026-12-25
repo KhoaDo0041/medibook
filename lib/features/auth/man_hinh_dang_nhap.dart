@@ -4,11 +4,14 @@ import 'package:flutter/services.dart';
 import '../../core/kiem_tra_nhap.dart';
 import '../../core/widgets/hieu_ung.dart';
 import '../../core/widgets/khung_xac_thuc.dart';
+import '../giay_to/giay_to.dart';
+import '../giay_to/man_hinh_quet_cccd.dart';
 import 'dich_vu_tai_khoan.dart';
 import 'dieu_huong.dart';
 import 'man_hinh_dang_ky.dart';
 import 'man_hinh_nhap_ma.dart';
 import 'man_hinh_quen_mat_khau.dart';
+import 'man_hinh_xac_nhan_cccd.dart';
 
 /// Màn hình đăng nhập, dùng chung cho bệnh nhân và bác sĩ.
 class ManHinhDangNhap extends StatefulWidget {
@@ -104,6 +107,14 @@ class _ManHinhDangNhapState extends State<ManHinhDangNhap> {
     }
   }
 
+  Future<void> _quetCccd() async {
+    final tt = await Navigator.of(context).push<ThongTinCccd>(
+      MaterialPageRoute(builder: (_) => const ManHinhQuetCccd()),
+    );
+    if (tt == null || !mounted) return;
+    Navigator.of(context).push(trangMem(ManHinhXacNhanCccd(cccd: tt)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return KhungXacThuc(
@@ -181,6 +192,15 @@ class _ManHinhDangNhapState extends State<ManHinhDangNhap> {
                     Navigator.of(context).push(trangMem(const ManHinhDangKy()));
                   },
                   child: const Text('Chưa có tài khoản? Đăng ký ngay'),
+                ),
+              ),
+              const SizedBox(height: 4),
+              XuatHien(
+                thuTu: 6,
+                child: OutlinedButton.icon(
+                  onPressed: _dangXuLy ? null : _quetCccd,
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  label: const Text('Hoặc đăng nhập bằng CCCD'),
                 ),
               ),
             ],

@@ -40,6 +40,18 @@ public class CoSoDuLieu(NpgsqlDataSource nguon, ILogger<CoSoDuLieu> log)
             return 0;
         });
 
+    /// <summary>
+    /// Truy vấn bằng quyền của máy chủ (KHÔNG thay mặt người dùng nào), bỏ qua RLS.
+    /// Chỉ dùng khi chưa có người đăng nhập, và không trả thẳng kết quả ra ngoài.
+    /// </summary>
+    public async Task<string?> LayBangQuyenMayChuAsync(string sql, object? thamSo = null)
+    {
+        await using var ket = await nguon.OpenConnectionAsync();
+        await using var gd = await ket.BeginTransactionAsync();
+        await using var lenh = TaoLenh(ket, gd, sql, thamSo);
+        return (await lenh.ExecuteScalarAsync()) as string;
+    }
+
     private async Task<T> ChayAsync<T>(ClaimsPrincipal? nguoiDung, Func<NpgsqlConnection, NpgsqlTransaction, Task<T>> viec)
     {
         await using var ket = await nguon.OpenConnectionAsync();

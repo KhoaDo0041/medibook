@@ -21,6 +21,8 @@ Flutter app ──HTTPS + Bearer token──▶ MediBook.Api (Render) ──SQL�
 | Hệ thống | `GET /api/health` | Kiểm tra API còn sống (không cần token) |
 | Tài khoản | `GET /api/tai-khoan/ho-so` | Hồ sơ người đang đăng nhập |
 | | `GET /api/tai-khoan/con-hoat-dong` | Bác sĩ còn làm việc không |
+| | `POST /api/tai-khoan/cccd/kiem-tra` | CCCD đã có tài khoản chưa (không cần token) |
+| | `POST /api/tai-khoan/cccd/dang-nhap` | Đăng nhập bằng CCCD + mật khẩu (không cần token, sai 5 lần khoá 5 phút) |
 | Danh mục | `GET /api/benh-vien` | Danh sách bệnh viện |
 | | `GET /api/benh-vien/{id}/khoa` | Các khoa của bệnh viện |
 | | `GET /api/benh-vien/{id}/bac-si` | Bác sĩ của bệnh viện |

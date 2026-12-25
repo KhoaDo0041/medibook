@@ -37,6 +37,7 @@ App Flutter ──HTTPS + token──▶ Web API (Render) ──SQL──▶ Pos
 **Bệnh nhân (app Android)**
 
 - Đăng ký bằng email (mã OTP), đăng nhập, quên và đổi mật khẩu.
+- Đăng nhập bằng CCCD: quét QR, xác nhận thông tin (chỉ đọc). Chưa có tài khoản thì chỉ cần nhập thêm email và mật khẩu; đã có thì nhập mật khẩu.
 - **Trước khám:** trợ lý AI hỏi triệu chứng (bằng chữ hoặc ảnh), gợi ý chuyên khoa và cảnh báo cấp cứu. AI lập **phiếu tiền khám** gửi kèm lịch hẹn.
 - Đặt lịch theo thứ tự bệnh viện → khoa → bác sĩ → ca khám, rồi nhận số thứ tự, phòng và tầng.
 - **Hàng chờ trực tiếp:** khi tới lượt, điện thoại rung và đọc to số.
@@ -71,7 +72,7 @@ lib/                 Frontend Flutter
                      thuoc, can_lam_sang (sơ đồ + Dijkstra), giay_to (CCCD/BHYT), vien_phi
 api/MediBook.Api/    Backend ASP.NET Core Web API + Dockerfile   (xem api/README.md)
 supabase/            Script SQL: bảng, RLS, hàm, dữ liệu mẫu     (xem supabase/README.md)
-test/                Unit test (sơ đồ / Dijkstra, đọc QR CCCD, BHYT)
+test/                Unit test (sơ đồ / Dijkstra, đọc QR và đăng nhập CCCD, BHYT)
 docs/ollama.md       Hướng dẫn cài máy chủ AI cục bộ
 web/, firebase.json  Cấu hình Flutter Web + Firebase Hosting
 ```
