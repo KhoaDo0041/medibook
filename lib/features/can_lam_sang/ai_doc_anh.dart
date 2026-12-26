@@ -18,8 +18,9 @@ import '../tro_ly_ai/may_chu_ai.dart';
 /// Chia việc theo thế mạnh (đã thử trên model thật):
 /// - X-quang ngực: MedGemma nhìn phim tốt nhưng viết tiếng Việt y khoa rất kém. Vì vậy hỏi bằng
 ///   tiếng Anh, bắt trả lời bằng MÃ dấu hiệu + bên + vùng, rồi app đổi mã sang tiếng Việt.
-/// - Ảnh phiếu xét nghiệm: MedGemma chép số trên phiếu tốt nhưng tự nhận xét hay sai. Vì vậy chỉ
-///   để nó chép bảng, còn so với khoảng tham chiếu là việc của code.
+/// - Ảnh phiếu xét nghiệm: dùng Qwen3-VL. MedGemma thu mọi ảnh về 896px nên phiếu chụp nghiêng, chữ
+///   nhỏ là chép sai số; Qwen giữ độ phân giải ảnh nên chép đúng. AI chỉ chép bảng, còn so với
+///   khoảng tham chiếu là việc của code.
 /// - Kết quả dạng chữ: AI tóm tắt trực tiếp.
 enum LoaiAnhKetQua {
   xQuangNguc,
@@ -56,7 +57,9 @@ class AiDocAnh {
     return switch (LoaiAnhKetQua.cua(tenDichVu)) {
       LoaiAnhKetQua.xQuangNguc => await _docXQuang(anh),
       LoaiAnhKetQua.phieuXetNghiem => _khongRong(
-        GoiYDocKetQua.tuPhieu(await _hoi(_nhacPhieu, _khuonPhieu, anh: anh, toiDa: 1300)),
+        GoiYDocKetQua.tuPhieu(
+          await _hoi(_nhacPhieu, _khuonPhieu, anh: anh, toiDa: 1300, bangQwen: true),
+        ),
       ),
       LoaiAnhKetQua.khongHoTro => throw const LoiAiDocAnh(
         'AI chỉ đọc được ảnh X-quang ngực và phiếu xét nghiệm.',
@@ -95,13 +98,31 @@ class AiDocAnh {
 
   static const _nhacXQuang = '''
 You are assisting a radiologist. Look at this chest X-ray.
-"report": the findings in at most 3 short sentences in English.
+"report": the findings in 3 to 5 short sentences in English. Cover the right lung, the left lung, the pleura, the heart, the mediastinum and the bones. For every abnormality state its type, side (the patient's left/right) and zone.
+"regions": the status of each region, consistent with your report.
 "findings": only the abnormalities stated in your report, each listed once, using the patient's left/right. Use an empty list if the chest X-ray is normal.''';
+
+  static const _tinhTrang = {
+    'type': 'string',
+    'enum': ['normal', 'abnormal', 'cannot_assess'],
+  };
 
   static const _khuonXQuang = {
     'type': 'object',
     'properties': {
       'report': {'type': 'string'},
+      'regions': {
+        'type': 'object',
+        'properties': {
+          'right_lung': _tinhTrang,
+          'left_lung': _tinhTrang,
+          'pleura': _tinhTrang,
+          'heart': _tinhTrang,
+          'mediastinum': _tinhTrang,
+          'bones': _tinhTrang,
+        },
+        'required': ['right_lung', 'left_lung', 'pleura', 'heart', 'mediastinum', 'bones'],
+      },
       'findings': {
         'type': 'array',
         'maxItems': 3,
@@ -140,7 +161,7 @@ You are assisting a radiologist. Look at this chest X-ray.
         },
       },
     },
-    'required': ['report', 'findings'],
+    'required': ['report', 'regions', 'findings'],
   };
 
   static const _nhacPhieu = '''
@@ -199,11 +220,15 @@ Không kết luận chẩn đoán, không kê thuốc.''';
     Map<String, Object> khuon, {
     Uint8List? anh,
     int toiDa = 500,
+    bool bangQwen = false,
   }) async {
+    final model = bangQwen ? CauHinhAi.model : AiDocAnh.model;
+    // Qwen phải dùng đúng cỡ ngữ cảnh của phần tư vấn, khác đi là Ollama nạp lại model
+    final numCtx = bangQwen ? MayChuAi.numCtx : _numCtx;
     final http.Response res;
     try {
       // Máy 4 GB VRAM: Ollama (OLLAMA_MAX_LOADED_MODELS=1) tự đẩy Qwen ra để nạp MedGemma
-      await MayChuAi.nap(model, numCtx: _numCtx);
+      await MayChuAi.nap(model, numCtx: numCtx);
       res = await http
           .post(
             Uri.parse('${CauHinhAi.mayChu}/api/chat'),
@@ -212,9 +237,9 @@ Không kết luận chẩn đoán, không kê thuốc.''';
               'model': model,
               'stream': false,
               'format': khuon,
-              'keep_alive': '10m',
+              'keep_alive': bangQwen ? MayChuAi.giuModel : '10m',
               // temperature 0: cùng một ảnh thì lần nào cũng ra cùng kết quả
-              'options': {'temperature': 0, 'num_ctx': _numCtx, 'num_predict': toiDa},
+              'options': {'temperature': 0, 'num_ctx': numCtx, 'num_predict': toiDa},
               'messages': [
                 {
                   'role': 'user',
@@ -224,15 +249,13 @@ Không kết luận chẩn đoán, không kê thuốc.''';
               ],
             }),
           )
-          .timeout(const Duration(seconds: 240));
+          .timeout(const Duration(seconds: 300));
     } on TimeoutException {
       throw const LoiAiDocAnh(
         'AI phản hồi quá lâu. Hãy cắm sạc laptop, tắt bớt ứng dụng nặng rồi thử lại.',
       );
     } on ThieuModelAi {
-      throw const LoiAiDocAnh(
-        'Máy chủ AI chưa có model đọc ảnh. Trên laptop chạy: ollama pull $model',
-      );
+      throw LoiAiDocAnh('Máy chủ AI chưa có model đọc ảnh. Trên laptop chạy: ollama pull $model');
     } catch (_) {
       throw LoiAiDocAnh(
         'Không kết nối được máy chủ AI ${CauHinhAi.mayChu}. '
@@ -296,6 +319,8 @@ class GoiYDocKetQua {
   final List<String> diemChuY;
   final List<String> goiY;
   final List<ChiSoXetNghiem> chiSo; // chỉ có khi đọc ảnh phiếu xét nghiệm
+  final List<(String, bool?)>
+  vung; // X-quang: (tên vùng, có bất thường?), null = không đánh giá được
   final bool nhacChonLai; // chưa đọc được gì: không hiện mục "không thấy bất thường"
 
   const GoiYDocKetQua({
@@ -303,6 +328,7 @@ class GoiYDocKetQua {
     this.diemChuY = const [],
     this.goiY = const [],
     this.chiSo = const [],
+    this.vung = const [],
     this.nhacChonLai = false,
   });
 
@@ -343,7 +369,17 @@ class GoiYDocKetQua {
     'other': 'Nhờ bác sĩ chẩn đoán hình ảnh đọc lại phim',
   };
 
-  static bool laPhimNguc(String tho) => _json(tho)?['image_type'] == 'chest_xray';
+  /// MedGemma hay mô tả đúng "A chest X-ray…" nhưng lại chọn loại "xray_of_other_body_part",
+  /// nên xét cả câu mô tả. Giấy tờ (phiếu xét nghiệm) thì luôn từ chối.
+  static bool laPhimNguc(String tho) {
+    final j = _json(tho);
+    final loai = j?['image_type'];
+    if (loai == 'chest_xray') return true;
+    if (loai == null || loai == 'document_or_table') return false;
+    final moTa = '${j!['image_description'] ?? ''}'.toLowerCase();
+    return RegExp(r'x-?\s?ray|radiograph').hasMatch(moTa) &&
+        RegExp(r'chest|lung|thora').hasMatch(moTa);
+  }
 
   static const khongPhaiPhim = GoiYDocKetQua(
     moTa: 'Ảnh này có vẻ không phải X-quang ngực nên AI không đọc.',
@@ -351,23 +387,111 @@ class GoiYDocKetQua {
     goiY: ['Chọn lại đúng ảnh phim, chụp thẳng và đủ sáng'],
   );
 
+  static const _tenVung = {
+    'right_lung': 'Phổi phải',
+    'left_lung': 'Phổi trái',
+    'pleura': 'Màng phổi',
+    'heart': 'Tim',
+    'mediastinum': 'Trung thất',
+    'bones': 'Xương lồng ngực',
+  };
+
+  /// Dấu hiệu nằm ở vùng nào, để bảng từng vùng không trái với danh sách dấu hiệu.
+  static Set<String> _vungCua(Object? ma, Object? ben) => switch (ma) {
+    'pleural_effusion' || 'pneumothorax' => {'pleura'},
+    'cardiomegaly' => {'heart'},
+    'fracture' => {'bones'},
+    'other' => {},
+    _ => switch (ben) {
+      'right' => {'right_lung'},
+      'left' => {'left_lung'},
+      'both' => {'right_lung', 'left_lung'},
+      _ => {'mediastinum'},
+    },
+  };
+
+  /// Từ khoá tiếng Anh trong phần mô tả → mã dấu hiệu.
+  static final _tuKhoa = {
+    'consolidation': RegExp('consolidat|pneumonia'),
+    'pleural_effusion': RegExp('effusion'),
+    'pneumothorax': RegExp('pneumothora'),
+    'atelectasis': RegExp('atelecta|collapse'),
+    'pulmonary_edema': RegExp('edema'),
+    'cavity': RegExp('cavit'),
+    'mass': RegExp(r'\bmass'),
+    'nodule': RegExp('nodul'),
+    'cardiomegaly': RegExp('cardiomegal|enlarged (heart|cardiac)|(heart|cardiac).*enlarged'),
+    'hilar_enlargement': RegExp('hil(ar|um|a).*(enlarged|prominen)|enlarged hil'),
+    'fracture': RegExp('fracture'),
+    'interstitial_infiltrate': RegExp('interstitial|infiltrat'),
+    'opacity': RegExp('opaci'),
+  };
+
+  /// Model bỏ trống danh sách (hoặc chỉ ghi "other") nhưng phần mô tả có nêu dấu hiệu: lấy từ mô tả.
+  static List<Map<String, dynamic>> _tuMoTa(String baoCao) => [
+    for (final cau in _cauBatThuong(baoCao))
+      if (_tuKhoa.entries.where((e) => e.value.hasMatch(cau)).firstOrNull case final e?)
+        {
+          'finding': e.key,
+          'side': cau.contains('bilateral') || cau.contains('both')
+              ? 'both'
+              : cau.contains('right')
+              ? 'right'
+              : cau.contains('left')
+              ? 'left'
+              : null,
+          'zone': RegExp('upper|apex|apical').hasMatch(cau)
+              ? 'upper'
+              : RegExp('lower|base|basal|basilar').hasMatch(cau)
+              ? 'lower'
+              : cau.contains('mid')
+              ? 'middle'
+              : null,
+        },
+  ];
+
   static GoiYDocKetQua? tuXQuang(String tho) {
     final j = _json(tho);
     if (j == null) return null;
-    final y = <String>[], lam = <String>{};
-    final daCo = <String>{};
-    for (final f in (j['findings'] as List? ?? const []).whereType<Map<String, dynamic>>()) {
+    final baoCao = '${j['report'] ?? ''}';
+    var ds = (j['findings'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .where((f) => _dauHieu.containsKey(f['finding']))
+        .toList();
+    if (ds.every((f) => f['finding'] == 'other')) {
+      final them = _tuMoTa(baoCao);
+      if (them.isNotEmpty) ds = them;
+    }
+
+    final y = <String>{}, lam = <String>{}, vungLoi = <String>{};
+    for (final f in ds) {
       final ma = f['finding'];
-      final ten = _dauHieu[ma];
-      if (ten == null) continue;
       // Bóng tim và mục "khác" không có bên / vùng
       final viTri = ma == 'cardiomegaly' || ma == 'other' ? '' : _viTri(f['side'], f['zone']);
-      if (!daCo.add('$ten$viTri')) continue;
-      y.add('$ten$viTri');
+      y.add('${_dauHieu[ma]!}$viTri');
       lam.add(_nenLam[ma]!);
+      // Không rõ bên nào thì không gán vào vùng nào
+      if (f['side'] != null || ma == 'cardiomegaly') vungLoi.addAll(_vungCua(ma, f['side']));
     }
+
+    final kv = j['regions'];
+    final vung = <(String, bool?)>[];
+    if (kv is Map) {
+      for (final MapEntry(key: ma, value: ten) in _tenVung.entries) {
+        final loi = vungLoi.contains(ma) || kv[ma] == 'abnormal';
+        vung.add((ten, loi ? true : (kv[ma] == 'normal' ? false : null)));
+        // AI đánh dấu bất thường mà không gọi được tên: nói rõ ít nhất là ở vùng nào
+        if (kv[ma] == 'abnormal' && !vungLoi.contains(ma) && y.length < 4) {
+          y.add('$ten: có hình ảnh bất thường, AI chưa xác định được loại');
+          lam.add(_nenLam['other']!);
+        }
+      }
+    }
+    // Đã có ý cụ thể thì bỏ câu chung chung
+    if (y.length > 1) y.remove(_dauHieu['other']);
+
     // Danh sách trống nhưng phần mô tả lại nêu bất thường thì không được báo "bình thường"
-    if (y.isEmpty && _coBatThuong('${j['report'] ?? ''}')) {
+    if (y.isEmpty && _cauBatThuong(baoCao).isNotEmpty) {
       y.add(_dauHieu['other']!);
       lam.add(_nenLam['other']!);
     }
@@ -375,24 +499,27 @@ class GoiYDocKetQua {
       moTa: y.isEmpty
           ? 'AI không thấy dấu hiệu bất thường rõ trên phim.'
           : 'AI thấy ${y.length} điểm cần xem lại trên phim.',
-      diemChuY: y,
+      diemChuY: y.toList(),
+      vung: vung,
       goiY: y.isEmpty
           ? const ['Vẫn cần bác sĩ xem phim, tổn thương nhỏ AI có thể bỏ sót']
           : lam.toList(),
     );
   }
 
-  static bool _coBatThuong(String baoCao) => baoCao
+  /// Các câu nêu bất thường trong phần mô tả tiếng Anh (bỏ câu phủ định).
+  static List<String> _cauBatThuong(String baoCao) => baoCao
       .toLowerCase()
       .split(RegExp(r'[.;]'))
-      .any(
+      .where(
         (cau) =>
             RegExp(
               r'consolidat|opacit|mass|nodul|cavit|effusion|pneumothora|atelecta|cardiomegal|'
-              r'enlarged|edema|infiltrat|fracture|pneumonia',
+              r'enlarged|edema|infiltrat|fracture|pneumonia|collapse',
             ).hasMatch(cau) &&
             !RegExp(r'\b(no|without|normal|clear|not)\b').hasMatch(cau),
-      );
+      )
+      .toList();
 
   static String _viTri(Object? ben, Object? vung) {
     final v = switch (vung) {
@@ -441,10 +568,10 @@ class GoiYDocKetQua {
     );
   }
 
-  /// "WBC (Bạch cầu)" → "WBC": phần tiếng Việt trong ngoặc model hay chép sai chữ.
+  /// "3. Đo hoạt độ AST (GOT) [Máu]" → "Đo hoạt độ AST", "WBC (Bạch cầu)" → "WBC": phần tiếng Việt trong ngoặc model hay chép sai chữ.
   static String _tenChiSo(String s) {
-    final goc = _sach(s);
-    final ngan = goc.replaceAll(RegExp(r'\s*\([^)]*\)?'), '').trim();
+    final goc = _sach(s).replaceFirst(RegExp(r'^\d{1,2}\s*[.)]\s+'), '');
+    final ngan = goc.replaceAll(RegExp(r'\s*(\([^)]*\)?|\[[^\]]*\]?)'), '').trim();
     return ngan.isEmpty ? goc : ngan;
   }
 
@@ -504,6 +631,12 @@ class GoiYDocKetQua {
   /// Bản chữ để sao chép.
   String get vanBan => [
     moTa,
+    for (final (ten, loi) in vung)
+      '- $ten: ${loi == null
+          ? 'không đánh giá được'
+          : loi
+          ? 'có bất thường'
+          : 'chưa thấy bất thường'}',
     if (diemChuY.isNotEmpty) 'Điểm đáng chú ý: ${diemChuY.join('; ')}',
     if (goiY.isNotEmpty) 'Gợi ý: ${goiY.join('; ')}',
     '(AI gợi ý, chỉ để tham khảo)',
@@ -566,7 +699,12 @@ class _BangDocAnhState extends State<_BangDocAnh> {
   String? _loi;
 
   Future<void> _chon(ImageSource nguon) async {
-    final f = await ImagePicker().pickImage(source: nguon, maxWidth: 1280, imageQuality: 90);
+    final f = await ImagePicker().pickImage(
+      source: nguon,
+      maxWidth: 1280,
+      maxHeight: 1920, // ảnh dài hơn nữa thì vượt ngữ cảnh của Qwen
+      imageQuality: 90,
+    );
     if (f == null) return;
     final b = await f.readAsBytes();
     if (!mounted) return;
@@ -579,6 +717,10 @@ class _BangDocAnhState extends State<_BangDocAnh> {
 
   bool get _coChu => (widget.ketQuaChu ?? '').trim().isNotEmpty;
   late final _loai = LoaiAnhKetQua.cua(widget.tenDichVu);
+
+  /// Phiếu xét nghiệm do Qwen chép, còn lại là MedGemma.
+  String get _tenAi =>
+      _anh != null && _loai == LoaiAnhKetQua.phieuXetNghiem ? 'Qwen3-VL' : 'MedGemma';
 
   /// Có ảnh → đọc ảnh (kèm kết quả chữ làm ngữ cảnh); không có ảnh → chỉ đọc kết quả chữ.
   Future<void> _doc() async {
@@ -617,7 +759,7 @@ class _BangDocAnhState extends State<_BangDocAnh> {
                 style: chu.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               Text(
-                '${widget.tenDichVu} · MedGemma',
+                '${widget.tenDichVu} · $_tenAi',
                 style: chu.bodySmall?.copyWith(color: AppTheme.mauChuNhat),
               ),
               // Đọc ảnh thì ẩn kết quả chữ: AI không dùng nó, để cạnh nhau dễ hiểu nhầm
@@ -713,7 +855,7 @@ class _BangDocAnhState extends State<_BangDocAnh> {
                     valueListenable: MayChuAi.dangNap,
                     builder: (_, dangNap, _) => Text(
                       dangNap
-                          ? 'Đang nạp MedGemma trên máy chủ, lần đầu có thể mất vài phút…'
+                          ? 'Đang nạp $_tenAi trên máy chủ, lần đầu có thể mất vài phút…'
                           : 'Thường mất khoảng 1 phút.',
                       style: chu.bodySmall?.copyWith(color: AppTheme.mauChuNhat),
                       textAlign: TextAlign.center,
@@ -742,6 +884,7 @@ class _BangDocAnhState extends State<_BangDocAnh> {
                     ten: 'Điểm đáng chú ý',
                     y: kq.diemChuY.isEmpty ? const ['Không thấy bất thường rõ'] : kq.diemChuY,
                   ),
+                if (kq.vung.isNotEmpty) _BangVung(kq.vung),
                 if (kq.goiY.isNotEmpty)
                   _Muc(
                     icon: Icons.lightbulb_outline_rounded,
@@ -780,6 +923,55 @@ class _BangDocAnhState extends State<_BangDocAnh> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// X-quang ngực: tình trạng từng vùng AI đã xem.
+class _BangVung extends StatelessWidget {
+  final List<(String, bool?)> vung;
+
+  const _BangVung(this.vung);
+
+  @override
+  Widget build(BuildContext context) {
+    final chu = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.mauNen,
+        borderRadius: BorderRadius.circular(AppTheme.boGoc),
+        border: Border.all(color: AppTheme.mauVien),
+      ),
+      child: Column(
+        children: [
+          for (final (ten, loi) in vung)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text(ten, style: chu.bodyMedium)),
+                  Text(
+                    loi == null
+                        ? 'Không đánh giá được'
+                        : loi
+                        ? 'Có bất thường'
+                        : 'Chưa thấy bất thường',
+                    style: chu.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: loi == null
+                          ? AppTheme.mauChuNhat
+                          : loi
+                          ? AppTheme.mauNhan
+                          : const Color(0xFF15803D),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

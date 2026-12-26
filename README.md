@@ -59,7 +59,7 @@ App Flutter ──HTTPS + token──▶ Web API (Render) ──SQL──▶ Pos
 - Xem ca khám theo ngày, gọi số tiếp theo, tạm hoãn, hoàn tất. Màn hình tự cập nhật theo Realtime.
 - Đọc phiếu tiền khám do AI lập và xem lịch sử khám, lịch sử xét nghiệm của bệnh nhân.
 - Chỉ định cận lâm sàng, kê đơn thuốc mẫu và hẹn ngày tái khám.
-- **AI gợi ý đọc ảnh kết quả** (trên app): chụp hoặc chọn ảnh phim X-quang, phiếu xét nghiệm → MedGemma mô tả điểm đáng chú ý để bác sĩ tham khảo.
+- **AI gợi ý đọc ảnh kết quả** (trên app): MedGemma xem phim X-quang ngực theo từng vùng; Qwen3-VL chép số trên phiếu xét nghiệm, app tự so với khoảng tham chiếu và lọc chỉ số cao / thấp để bác sĩ tham khảo.
 
 **Phân quyền:** RLS trên từng bảng. Mỗi request tới API đều chạy SQL dưới đúng người dùng trong token. Web chỉ cho bác sĩ đăng nhập. Các hàm quản trị chỉ chạy được trong SQL Editor.
 

@@ -127,7 +127,7 @@ class DichVuTaiKhoan {
 
   /// Bác sĩ đang đăng nhập còn làm việc không (trang_thai = 'da_duyet').
   static Future<bool> bacSiConHoatDong() async {
-    final kq = await Api.get('/api/tai-khoan/con-hoat-dong');
+    final kq = await _layApi('/api/tai-khoan/con-hoat-dong');
     return kq == true;
   }
 
@@ -295,12 +295,29 @@ class DichVuTaiKhoan {
     return 'Có lỗi xảy ra: ${e.message}';
   }
 
+  /// Gọi API ngay sau khi đăng nhập. Mất kết nối (máy chủ miễn phí vừa thức dậy, mạng
+  /// chập chờn) thì tự thử lại một lần; vẫn lỗi thì báo đúng lý do.
+  static Future<dynamic> _layApi(String duong) async {
+    try {
+      try {
+        return await Api.get(duong);
+      } on LoiApi catch (e) {
+        final loiTamThoi = e.maHttp == null || e.maHttp! >= 500;
+        if (!loiTamThoi) rethrow;
+        await Future.delayed(const Duration(seconds: 2));
+        return await Api.get(duong);
+      }
+    } on LoiApi catch (e) {
+      throw LoiTaiKhoan(e.thongBao);
+    }
+  }
+
   /// Hồ sơ của người đang đăng nhập, hoặc `null` nếu chưa đăng nhập / chưa có hồ sơ.
   static Future<HoSo?> layHoSoHienTai() async {
     final nguoiDung = supabase.auth.currentUser;
     if (nguoiDung == null) return null;
 
-    final dong = await Api.get('/api/tai-khoan/ho-so');
+    final dong = await _layApi('/api/tai-khoan/ho-so');
     if (dong is! Map) return null;
 
     return HoSo(

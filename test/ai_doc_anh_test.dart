@@ -88,4 +88,75 @@ void main() {
     )!;
     expect(k.diemChuY, ['Bạch cầu tăng nhẹ', 'Glucose cao hơn bình thường']);
   });
+
+  test('Nhận phim ngực cả khi model chọn nhầm loại ảnh', () {
+    bool la(String moTa, String loai) =>
+        GoiYDocKetQua.laPhimNguc('{"image_description": "$moTa", "image_type": "$loai"}');
+    // Hai câu trả lời thật của MedGemma
+    expect(la('A chest X-ray showing the lungs and heart.', 'xray_of_other_body_part'), isTrue);
+    expect(la('Chest X-ray showing a lung abnormality.', 'xray_of_other_body_part'), isTrue);
+    expect(la('Frontal view', 'chest_xray'), isTrue);
+    expect(la('An X-ray of a hand.', 'xray_of_other_body_part'), isFalse);
+    expect(la('CT scan of the chest.', 'other'), isFalse);
+    expect(la('Report of a chest X-ray', 'document_or_table'), isFalse);
+    expect(la('Biohazard waste containers and a box.', 'photo'), isFalse);
+    expect(GoiYDocKetQua.laPhimNguc('hỏng'), isFalse);
+  });
+
+  group('X-quang theo từng vùng', () {
+    String kq(String baoCao, {String phoiTrai = 'normal', String ds = ''}) =>
+        '{"report":"$baoCao","regions":{"right_lung":"normal","left_lung":"$phoiTrai",'
+        '"pleura":"normal","heart":"normal","mediastinum":"cannot_assess","bones":"normal"},'
+        '"findings":[$ds]}';
+    const other = '{"finding":"other","side":"left","zone":"upper"}';
+
+    test('Câu trả lời thật của MedGemma', () {
+      final k = GoiYDocKetQua.tuXQuang(kq(
+        'The right lung is clear. The left lung shows a large opacity in the upper zone. '
+        'There is no pleural effusion or pneumothorax.',
+        phoiTrai: 'abnormal',
+        ds: '{"finding":"opacity","side":"left","zone":"upper"}',
+      ))!;
+      expect(k.diemChuY, ['Đám mờ, vùng trên phổi trái']);
+      expect(k.vung.first, ('Phổi phải', false));
+      expect(k.vung[1], ('Phổi trái', true));
+      expect(k.vung[4], ('Trung thất', null));
+      expect(k.vanBan, contains('Phổi trái: có bất thường'));
+    });
+
+    test('Chỉ ghi "other" hoặc bỏ trống: lấy tên dấu hiệu từ mô tả', () {
+      for (final ds in [other, '']) {
+        final k = GoiYDocKetQua.tuXQuang(
+          kq('There is a large opacity in the left upper lobe. No effusion.', ds: ds),
+        )!;
+        expect(k.diemChuY, ['Đám mờ, vùng trên phổi trái']);
+        expect(k.vung[1], ('Phổi trái', true));
+      }
+    });
+
+    test('Không gọi được tên thì ít nhất nói rõ vùng', () {
+      final k = GoiYDocKetQua.tuXQuang(kq('Abnormal.', phoiTrai: 'abnormal', ds: other))!;
+      expect(k.diemChuY, ['Phổi trái: có hình ảnh bất thường, AI chưa xác định được loại']);
+    });
+
+    test('Bình thường', () {
+      final k = GoiYDocKetQua.tuXQuang(kq('Both lungs are clear. No fracture.'))!;
+      expect(k.diemChuY, isEmpty);
+    });
+  });
+
+  test('Phiếu sinh hoá: câu trả lời thật của Qwen', () {
+    final k = GoiYDocKetQua.tuPhieu(
+      '{"rows":[{"n":"1. Định lượng Urê máu [Máu]","v":"5.01","u":"mmol/L","r":"1.7 - 8.3"},'
+      '{"n":"2. Định lượng Creatinin (máu)","v":"86.34","u":"μmol/L","r":"44 - 88"},'
+      '{"n":"3. Đo hoạt độ AST (GOT) [Máu]","v":"35.73","u":"IU/L","r":"<= 35"},'
+      '{"n":"4. Đo hoạt độ ALT (GPT) [Máu]","v":"30.09","u":"IU/L","r":"≤ 35"},'
+      '{"n":"5. Đo hoạt độ GGT (Gama Glutamyl Transferase) [Máu]","v":"68.92","u":"IU/L","r":"<= 38"}]}',
+    )!;
+    expect(k.chiSo.length, 5);
+    expect(k.diemChuY, [
+      'Đo hoạt độ AST: 35.73 IU/L ↑ cao (<= 35)',
+      'Đo hoạt độ GGT: 68.92 IU/L ↑ cao (<= 38)',
+    ]);
+  });
 }
